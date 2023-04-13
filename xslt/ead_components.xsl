@@ -788,7 +788,7 @@
     <xsl:template name="accessTerms">
         <!-- names -->
         <!-- lots of "for-each" loopin' going on.  Anyhow, the patch here is to make sure that nested controlaccess sections with names are picked up, just as they are for topics, etc. 
-            looks like a simple oversighte due to all the for-eaches :) -->
+            looks like a simple oversight due to all the for-eaches :) -->
         <xsl:for-each select="ead:did/ead:origination[lower-case(@label)='creator'] | ead:controlaccess[ead:corpname | ead:famname | ead:name | ead:persname] | ead:controlaccess//ead:controlaccess[ead:corpname | ead:famname | ead:name | ead:persname]"> 
             <xsl:for-each select="ead:corpname | ead:famname | ead:name | ead:persname">
                 <xsl:sort select="parent::*" order="descending"/>
