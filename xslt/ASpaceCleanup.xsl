@@ -126,19 +126,9 @@
 
  <!-- STEP 1.b: Basic Display sorting, 
      until / unless aspace export can provide sort ordering. 
-     Representative images are 1st, 
-     then sort by title (usually repeated from AO), 
-     then by href -->
-    <xsl:template match="ead:did[ead:dao]">
-        <xsl:copy>
-            <xsl:apply-templates select="node()[not(self::ead:dao)]"/>
-            <xsl:apply-templates select="ead:dao">
-                <xsl:sort select="@*:role" order="descending"/>
-                <xsl:sort select="@*:title"/>
-                <xsl:sort select="@*:href"/>
-            </xsl:apply-templates>
-        </xsl:copy>
-    </xsl:template>
+     Sorting for DAOs now removed, since sorting can be managed by ArchivesSpace
+ -->
+
 
 <!-- STEP 2:  TEMPORARY fixes (until we have time to adjust downstream EDAN, CSC, SOVA)-->
     <!-- TEMP - remove 'aspace_eadid_' prefix -->
