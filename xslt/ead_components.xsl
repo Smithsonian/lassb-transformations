@@ -37,7 +37,9 @@
             * Updated on: Aug. 4, 2020, to add metadata_usage CC0
             * Updated on: Feb. 2021, to add sort position
             * Updated on: Nov. 2021, to add ARK
-            * Updated on: May 9, 2022, allow all dao (not just first 8) -->
+            * Updated on: May 9, 2022, allow all dao (not just first 8)
+            * Updated on: 2023-03-13, allow nested controlaccess headings that group names, just like the process already permitted for subjects, etc.
+    -->
     
     <xsl:template match="/">          
         <xml>
@@ -785,14 +787,14 @@
     <!-- Access terms can be found at any level, generally all work the same way -->
     <xsl:template name="accessTerms">
         <!-- names -->
-        <xsl:for-each select="ead:did/ead:origination[lower-case(@label)='creator'] | ead:controlaccess 
-            [ead:corpname | ead:famname | ead:name | ead:persname]">
-
+        <!-- lots of "for-each" loopin' going on.  Anyhow, the patch here is to make sure that nested controlaccess sections with names are picked up, just as they are for topics, etc. 
+            looks like a simple oversighte due to all the for-eaches :) -->
+        <xsl:for-each select="ead:did/ead:origination[lower-case(@label)='creator'] | ead:controlaccess[ead:corpname | ead:famname | ead:name | ead:persname] | ead:controlaccess//ead:controlaccess[ead:corpname | ead:famname | ead:name | ead:persname]"> 
             <xsl:for-each select="ead:corpname | ead:famname | ead:name | ead:persname">
                 <xsl:sort select="parent::*" order="descending"/>
                 <xsl:sort select="name()" order="ascending"/>
                 <xsl:sort select="."/>
-
+                
                 <xsl:call-template name="accessDetails"/>
             </xsl:for-each>
         </xsl:for-each>
