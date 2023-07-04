@@ -83,6 +83,10 @@
                         <xsl:when test="$extent-number eq 1 and contains($extent-type, 'inches')">
                             <xsl:value-of select="replace($extent-type, 'inches', 'inch')"/>
                         </xsl:when>
+                        <!-- change sketches to sketch for singular extents... but we need to re-do this whole process since we have issues, now, with captilizations that we needn't have.-->
+                        <xsl:when test="$extent-number eq 1 and contains($extent-type, 'Sketches')">
+                            <xsl:value-of select="replace($extent-type, 'Sketches', 'Sketch')"/>
+                        </xsl:when>
                         <!--changes works to work for the "Works of art" extent type, if this is used-->
                         <xsl:when test="$extent-number eq 1 and contains($extent-type, 'works of art')">
                             <xsl:value-of select="replace($extent-type, 'works', 'work')"/>
@@ -102,6 +106,20 @@
                         </xsl:when>
                         
                         <!--any other irregular singular/plural extent type names???-->
+                        
+                        <!-- yes, we also have:
+                            Cartes-de-viste (card photographs)
+                            
+                            carte-de-viste (card photograph)
+                            
+                            to handle
+                        
+                        But before we do that, update the EAD export process to make sure that we use the database value for the attribute value
+                        rather than the YML translation value.
+                        
+                        And we also need to move toward URI-based controlled value lists....
+                        
+                        -->
                         
                         <!--otherwise, just print out the childless text node as is-->
                         <xsl:otherwise>
@@ -126,19 +144,9 @@
 
  <!-- STEP 1.b: Basic Display sorting, 
      until / unless aspace export can provide sort ordering. 
-     Representative images are 1st, 
-     then sort by title (usually repeated from AO), 
-     then by href -->
-    <xsl:template match="ead:did[ead:dao]">
-        <xsl:copy>
-            <xsl:apply-templates select="node()[not(self::ead:dao)]"/>
-            <xsl:apply-templates select="ead:dao">
-                <xsl:sort select="@*:role" order="descending"/>
-                <xsl:sort select="@*:title"/>
-                <xsl:sort select="@*:href"/>
-            </xsl:apply-templates>
-        </xsl:copy>
-    </xsl:template>
+     Sorting for DAOs now removed, since sorting can be managed by ArchivesSpace
+ -->
+
 
 <!-- STEP 2:  TEMPORARY fixes (until we have time to adjust downstream EDAN, CSC, SOVA)-->
     <!-- TEMP - remove 'aspace_eadid_' prefix -->
