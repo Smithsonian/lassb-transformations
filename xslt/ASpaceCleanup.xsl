@@ -83,6 +83,10 @@
                         <xsl:when test="$extent-number eq 1 and contains($extent-type, 'inches')">
                             <xsl:value-of select="replace($extent-type, 'inches', 'inch')"/>
                         </xsl:when>
+                        <!-- change sketches to sketch for singular extents... but we need to re-do this whole process since we have issues, now, with captilizations that we needn't have.-->
+                        <xsl:when test="$extent-number eq 1 and contains($extent-type, 'Sketches')">
+                            <xsl:value-of select="replace($extent-type, 'Sketches', 'Sketch')"/>
+                        </xsl:when>
                         <!--changes works to work for the "Works of art" extent type, if this is used-->
                         <xsl:when test="$extent-number eq 1 and contains($extent-type, 'works of art')">
                             <xsl:value-of select="replace($extent-type, 'works', 'work')"/>
@@ -102,6 +106,20 @@
                         </xsl:when>
                         
                         <!--any other irregular singular/plural extent type names???-->
+                        
+                        <!-- yes, we also have:
+                            Cartes-de-viste (card photographs)
+                            
+                            carte-de-viste (card photograph)
+                            
+                            to handle
+                        
+                        But before we do that, update the EAD export process to make sure that we use the database value for the attribute value
+                        rather than the YML translation value.
+                        
+                        And we also need to move toward URI-based controlled value lists....
+                        
+                        -->
                         
                         <!--otherwise, just print out the childless text node as is-->
                         <xsl:otherwise>
