@@ -8,22 +8,23 @@
     xmlns:local="http://some.local.functions"
     exclude-result-prefixes="#all" version="2.0">
     
-    <!--Version: 2.8.1 +Arks-->
-    <!-- Author: kennedyn
-         Transforms EAD to PDF-->
+    <!--Version: 3.3.1 -->
+    <!-- Author: kennedyn + etc
+         Transforms ASpace EAD to SI EAD -->
     <!-- Created on: 2017-11-17, to clean issues in EAD exported from ArchivesSpace.
             Updated on: 2018-09-17, to support ArchivesSpace 2.5 exports (DAO attributes).
             Updated on: 2018-10-15, 2020-07-10 to adjust extent types.
             Updated on: 2020-10-09, to adjust pluralization
-            Updated on: 2021-11-12,  to support ARKs in unitid.
+            Updated on: 2021-11-12, to support ARKs in unitid.
+            Updated on: 2023-07-05, to adjust plurlization + remove sorting of DAOs, since ASpace can handle that now.
     -->
     
     <!--
         *******************************************************************
         *                                                                 *
-        * VERSION:          2.8.1. Tested for ASpace Version 2.8.1, arks  *
+        * VERSION:          Tested for ASpace Version 3.3.1               *
         *                                                                 *
-        * DATE:             2022-03-09                                    *
+        * DATE:             2023-07-05                                    *
         *                                                                 *
         * ABOUT:            This file has been created for use with       *
         *                   EAD xml files exported from the               *
@@ -114,8 +115,8 @@
                             
                             to handle
                         
-                        But before we do that, update the EAD export process to make sure that we use the database value for the attribute value
-                        rather than the YML translation value.
+                        But before we do that, update the EAD export process to make sure that we serialize the database value into EAD's attribute value
+                        rather than the YML translation value (which only belongs in the text node)
                         
                         And we also need to move toward URI-based controlled value lists....
                         
