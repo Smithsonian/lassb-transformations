@@ -39,6 +39,7 @@
             * Updated on: Nov. 2021, to add ARK
             * Updated on: May 9, 2022, allow all dao (not just first 8)
             * Updated on: 2023-03-13, allow nested controlaccess headings that group names, just like the process already permitted for subjects, etc.
+            * Updated on: 2023-07-12, patch for MADS thumbnails. Once we fully switch to GitHub, let's stop adding these update comments.
     -->
     
     <xsl:template match="/">          
@@ -515,39 +516,45 @@
                 * EDAN loader will attempt update thumbnail for edan slideshows, such as eadrefid or damspath. 
                 * SelectedImages.gif is a fallback, should a thumb not be available.
                 * Typically, thumbnail has been first image from the slideshow (sort=p.damsmdm.order_number asc, url asc) -->
-            <xsl:choose>
-                <xsl:when test="matches(lower-case(@*:href), 'slideshow' ) and 
-                    (matches(lower-case(@*:href), 'edan.si.edu') 
-                     or matches(lower-case(@*:href),'collections.si.edu/search/slideshow_embedded'))">
-                    <thumbnail>
+            
+            <!-- Updates for MADS, plus a tiny refactor -->
+            <xsl:variable name="normalized-href" select="normalize-space(lower-case(@*:href))"/>
+            <xsl:variable name="thumbnail-uri">
+                <xsl:choose>
+                    <!-- new patch, for the MADS convention of using '/poster' URLs for thumbnails-->
+                    <xsl:when test="matches($normalized-href, 'mads.si.edu|mads-internal.si.edu')">
+                        <xsl:value-of select="replace(@*:href, '/mads/view/', '/mads/id/') || '/poster'"/>
+                    </xsl:when>
+                    <!-- revisit this, once a review of the URLs is done.  it's not immediately clear why this test is written this way, or why it would come first. can we assume that each would also have xlink:role='image'?  -->
+                    <xsl:when test="matches($normalized-href, 'slideshow') and (matches($normalized-href, 'edan.si.edu')  or matches($normalized-href,'collections.si.edu/search/slideshow_embedded'))
+                        or matches(@*:role, 'image', 'i')">
                         <xsl:text>https://sirismm.si.edu/siris/SelectedImages.gif</xsl:text>
-                    </thumbnail>
-                </xsl:when>
-                
-                <xsl:otherwise>
-                    <thumbnail>
-                        <xsl:choose>
-                           <xsl:when test="matches(@*:href,'mads.si.edu')">
-                                <xsl:variable name="mads_uri" select="normalize-space(substring-after(@*:href,'name='))"/>
-                                <xsl:variable name="mads_path" select="tokenize($mads_uri,'/')[last()]"/>
-                                <xsl:variable name="mads_filename" select="substring-after(replace($mads_path,'/',''),'-')"/>                     
-                                <xsl:value-of select="concat($mads_uri,'/',$mads_path,'/',$mads_filename,'.jpg')"/>
-                            </xsl:when>
-                            
-                            <xsl:when test="matches(@*:href,'ids.si.edu')"><xsl:value-of select="@*:href"/></xsl:when>
-                            <xsl:when test="matches(@*:href,'.jpg')"><xsl:value-of select="@*:href"/></xsl:when>
-                            <xsl:when test="matches(@*:href,'.gif')"><xsl:value-of select="@*:href"/></xsl:when>
-                            <xsl:when test="matches(lower-case(@*:role),'image')"><xsl:text>https://sirismm.si.edu/siris/SelectedImages.gif</xsl:text></xsl:when>
-                            <xsl:when test="matches(lower-case(@*:role),'audio')"><xsl:text>https://sirismm.si.edu/siris/sound.gif</xsl:text></xsl:when>
-                            <xsl:when test="matches(lower-case(@*:role),'video')"><xsl:text>https://sirismm.si.edu/siris/video.gif</xsl:text></xsl:when>
-                            <xsl:when test="matches(lower-case(@*:role),'georeference')"><xsl:text>https://sirismm.si.edu/siris/map.gif</xsl:text></xsl:when>
-                            <xsl:otherwise>
-                                <xsl:text>https://sirismm.si.edu/siris/electronicresource.gif</xsl:text>
-                            </xsl:otherwise>
-                        </xsl:choose>
-                    </thumbnail>
-                </xsl:otherwise>
-            </xsl:choose>
+                    </xsl:when>
+                    <!-- combinging a few when statements into one... also adding the option that the href could end in .jpeg, just in case -->
+                    <xsl:when test="matches($normalized-href, 'ids.si.edu|.jp(e?)g$|.gif$')">
+                        <xsl:value-of select="@*:href"/>
+                    </xsl:when>
+                    <!-- going with a case-insenstive match rather than the function... but should test and see if either approach is more performant -->
+                    <xsl:when test="matches(@*:role, 'audio', 'i')">
+                        <xsl:text>https://sirismm.si.edu/siris/sound.gif</xsl:text>
+                    </xsl:when>
+                    <xsl:when test="matches(@*:role, 'video', 'i')">
+                        <xsl:text>https://sirismm.si.edu/siris/video.gif</xsl:text>
+                    </xsl:when>
+                    <xsl:when test="matches(@*:role, 'georeference', 'i')">
+                        <xsl:text>https://sirismm.si.edu/siris/map.gif</xsl:text>
+                    </xsl:when>
+                    <!-- if we can upgrade Saxon and add http://expath.org/spec/file, then we should remove this otherwise statement and only add this value if the file:exists($thumbnail-uri) equals false()-->
+                    <xsl:otherwise>
+                        <xsl:text>https://sirismm.si.edu/siris/electronicresource.gif</xsl:text>
+                    </xsl:otherwise>
+                </xsl:choose>
+            </xsl:variable>
+            <!-- here's where we add the value, with a final backup option (not checked right now, but assumed to be online) -->
+            <thumbnail>
+                <xsl:value-of select="$thumbnail-uri"/>
+            </thumbnail>
+
             
             <caption>
                 <xsl:choose>
