@@ -2,7 +2,7 @@
 <xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform"
     xmlns:xs="http://www.w3.org/2001/XMLSchema"
     xmlns:ns2="http://www.w3.org/1999/xlink" xmlns:ead="urn:isbn:1-931666-22-9"
-    xmlns:sova="http://www.myNameSpace.com/myfunctions" exclude-result-prefixes="#all" version="2.0">
+    xmlns:sova="http://www.myNameSpace.com/myfunctions" exclude-result-prefixes="#all" version="3.0">
 
     <xsl:strip-space elements="*"/>
     <xsl:output indent="yes" encoding="UTF-8"/>
