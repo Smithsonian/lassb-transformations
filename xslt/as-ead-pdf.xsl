@@ -7,9 +7,9 @@
 	<!--
         *******************************************************************
         *                                                                 *
-        * VERSION:          2.8.1. Tested for ASpace Version 2.8.1, arks  *
+        * VERSION:          3.3.1. Tested for ASpace Version 3.3.1, arks  *
         *                                                                 *
-        * DATE:             2022-03-17                                    *
+        * DATE:             2023-08-02                                    *
         *                                                                 *
         * ABOUT:            This file has been created for use with       *
         *                   EAD xml files exported from the               *
@@ -769,6 +769,11 @@
 						<xsl:call-template name="digital_content"/>
 					</xsl:if>
 					
+					<!-- i'm not accustomed to this approach yet, but mimicing it for now -->
+					<xsl:if test="matches(current-grouping-key(),'daogrp')">
+						<xsl:call-template name="daogrp_content"/>
+					</xsl:if>
+					
 					<xsl:if test="matches(name(),'container')">
 						<xsl:call-template name="container_details"/>
 					</xsl:if>
@@ -1357,6 +1362,14 @@
 							</fo:block>
 						</xsl:for-each-group>
 						
+						<xsl:for-each-group select="ead:did/ead:daogrp" group-by="local-name()">
+							<fo:block keep-with-next.within-page="always">
+								<xsl:for-each select="current-group()">
+									<xsl:call-template name="daogrp_content"/>
+								</xsl:for-each>
+							</fo:block>
+						</xsl:for-each-group>
+						
 						<xsl:for-each-group select="ead:did/ead:origination" 
 							group-by="local:tagName(.)">
 							<xsl:call-template name="details_list">
@@ -1542,6 +1555,18 @@
 											</fo:basic-link>
 										</fo:inline>
 									</xsl:when>
+									<!-- oh geez -->
+									<xsl:when
+										test="
+										ead:did/ead:daogrp[normalize-space(translate(ead:daodesc/ead:p, '.,:;[]', ' ')) = normalize-space(translate($title, '.,:;[]', ' '))]
+										or ead:did/ead:daogrp[normalize-space(translate(ead:daodesc/ead:p, '.,:;[]', ' ')) = normalize-space(translate($title-and-date, '.,:;[]', ' '))]
+										">
+										<fo:inline xsl:use-attribute-sets="link">
+											<fo:basic-link external-destination="url('{ead:did/ead:daogrp[1]/ead:daoloc[@xlink:role eq 'web-resource-link'][1]/@xlink:href}')">
+												<xsl:value-of select="$title-and-date"/>
+											</fo:basic-link>
+										</fo:inline>
+									</xsl:when>
 									<xsl:otherwise>
 										<xsl:value-of select="$title-and-date"/>
 									</xsl:otherwise>
@@ -1580,7 +1605,7 @@
 											<fo:block>
 												<xsl:attribute name="keep-with-next.within-page">always</xsl:attribute>
 												<xsl:for-each select="current-group()">
-												<xsl:call-template name="digital_content"/>
+													<xsl:call-template name="digital_content"/>
 												</xsl:for-each>
 											</fo:block>
 										</xsl:for-each-group>
@@ -1613,6 +1638,42 @@
 												<xsl:when test="ead:did/ead:dao[normalize-space(translate(ead:daodesc/ead:p,'.,:;[]',' ')) = normalize-space(translate($title-and-date,'.,:;[]',' '))]"/>
 												-->
 								<!-- single dao, not matches unittitle -->
+							</xsl:if>
+							
+							<!-- oh, geez -->
+							<xsl:if test="ead:did/ead:daogrp">
+								<!-- there's a better way to do this, but following the previous patterns for now-->
+								<xsl:choose>
+									<xsl:when test="ead:did/ead:daogrp[2]">
+										<xsl:for-each-group
+											select="ead:did/ead:daogrp" group-by="local-name()">
+											<fo:block>
+												<xsl:attribute name="keep-with-next.within-page">always</xsl:attribute>
+												<xsl:for-each select="current-group()">
+													<xsl:call-template name="daogrp_content"/>
+												</xsl:for-each>
+											</fo:block>
+										</xsl:for-each-group>
+									</xsl:when>
+									<!-- single daogrp -->
+									<xsl:otherwise>
+										<xsl:for-each select="ead:did/ead:daogrp">
+											<fo:block xsl:use-attribute-sets="link">
+												<fo:basic-link
+													external-destination="url('{ead:daoloc[@xlink:role eq 'web-resource-link']/@xlink:href}')">
+													<xsl:if
+														test="
+														not(normalize-space(translate(ead:daodesc/ead:p, '.,:;[]', ' ')) = normalize-space(translate($title, '.,:;[]', ' '))
+														or normalize-space(translate(ead:daodesc/ead:p, '.,:;[]', ' ')) = normalize-space(translate($title-and-date, '.,:;[]', ' ')))">
+														<xsl:text>Digital Content: </xsl:text>
+														<xsl:value-of
+															select="ead:daodesc/ead:p/normalize-space()"/>
+													</xsl:if>
+												</fo:basic-link>
+											</fo:block>
+										</xsl:for-each>
+									</xsl:otherwise>
+								</xsl:choose>
 							</xsl:if>
 
 							<xsl:for-each select="ead:did/ead:abstract">
@@ -1905,6 +1966,36 @@
 			<xsl:when test="matches(@*:role, 'text')">Text</xsl:when>
 			<xsl:otherwise>Digital Content</xsl:otherwise>
 		</xsl:choose>
+	</xsl:template>
+	
+	<xsl:template name="daogrp_content">		
+		<fo:block font-size="inherit" xsl:use-attribute-sets="link">
+			<fo:basic-link external-destination="url('{ead:daoloc[@xlink:role eq 'web-resource-link']/@xlink:href}')">
+				<!-- follow type with the caption, provided not just repeating the title or title-date-->
+				<xsl:variable name="dates">
+					<xsl:value-of select="ancestor::ead:c[1]/ead:did/ead:unitdate" separator=", "/>
+				</xsl:variable>				
+				<xsl:variable name="caption-clean">
+					<xsl:value-of select="normalize-space(translate(ead:daodesc/ead:p,'.,:;[]',' '))"/>
+				</xsl:variable>
+				<xsl:variable name="title-clean">
+					<xsl:value-of select="normalize-space(translate(preceding-sibling::ead:unittitle,'.,:;[]',' '))"/>
+				</xsl:variable>
+				<xsl:variable name="dates-clean">
+					<xsl:value-of select="normalize-space(translate($dates,'.,:;[]',' '))"/>
+				</xsl:variable>
+				
+				<xsl:choose>
+					<xsl:when test="$caption-clean = $title-clean"/>
+					<xsl:when test="$caption-clean = concat($title-clean,' ',$dates-clean)"/>
+					
+					<xsl:otherwise>
+						<xsl:text>Digital Content: </xsl:text>
+						<xsl:value-of select="ead:daodesc/ead:p/normalize-space()"/>
+					</xsl:otherwise>
+				</xsl:choose>
+			</fo:basic-link>
+		</fo:block>
 	</xsl:template>
 	
 	<xsl:template mode="step2_pdf" match="ead:daodesc"/>
@@ -2729,6 +2820,7 @@
 			<xsl:when test="$tag = 'dao' and matches(lower-case($elementNode/@role),'audio')">Audio</xsl:when>
 			<xsl:when test="$tag = 'dao' and matches(lower-case($elementNode/@role),'video')">Video</xsl:when>
 			<xsl:when test="$tag = 'dao' and matches(lower-case($elementNode/@role),'text')">Text</xsl:when>-->
+			<!-- do i need to add daogrp here. what is all this 'tag' business? -->
 			<xsl:when test="$tag = 'dao'">Digital Content</xsl:when>
 			
 			
