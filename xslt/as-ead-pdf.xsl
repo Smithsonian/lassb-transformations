@@ -1,30 +1,41 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform"
-	xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:ead="urn:isbn:1-931666-22-9"
-	xmlns:xlink="http://www.w3.org/1999/xlink"
-	xmlns:local="http://some.local.functions" xmlns:fo="http://www.w3.org/1999/XSL/Format"
-	xmlns:xd="http://www.oxygenxml.com/ns/doc/xsl"
-	exclude-result-prefixes="#all" version="2.0">
+	xmlns:xlink="http://www.w3.org/1999/xlink" 	xmlns:ns2="http://www.w3.org/1999/xlink"
+	xmlns:local="http://some.local.functions" xmlns:xs="http://www.w3.org/2001/XMLSchema" 
+	xmlns:ead="urn:isbn:1-931666-22-9" xmlns:fo="http://www.w3.org/1999/XSL/Format" version="2.0" exclude-result-prefixes="#all">
 	
-
-	<!-- Transforms EAD to PDF
-		Tested for ASpace Version 3.3.1
-		
-		Created for Archivists' Toolkit, Mark Custer, 2011
-		Updated on 2017-11-17, Nancy Kennedy, to continue PDF style from AT to ASpace. Incorporates ASCleanup, and PDF transform steps
-		Updated on 2018-09-17, Nancy Kennedy, to support ead:note and additional dsc level access points
-		Updated on 2020-01-24, Nancy Kennedy, to support index notes below series level
-		Updated on 2021-01-08, Nancy Kennedy, to support internal audience, fonts, item level layout.
-		Updated on 2021-11-12, Nancy Kennedy, to support ARKs in unitid.
-		Updated on 2023-08-02, to support daogrp element. (also, now that this is managed in a git repo, we can stop adding summary comments)	
-	-->
+	<!--
+        *******************************************************************
+        *                                                                 *
+        * VERSION:          2.8.1. Tested for ASpace Version 2.8.1, arks  *
+        *                                                                 *
+        * DATE:             2022-03-17                                    *
+        *                                                                 *
+        * ABOUT:            This file has been created for use with       *
+        *                   EAD xml files exported from the               *
+        *                   ArchivesSpace.                                *
+        *                                                                 *
+        *******************************************************************
+    -->
 	
-	<xsl:output indent="yes"/>
-
+	<xsl:output method="xml" indent="yes"/>
+	
+	<!-- Calls a stylesheet with local lookup for unit values -->
 	<xsl:include href="SI-archival-units.xsl"/>
+	
+	<!-- Calls a stylesheet with cleanup template (same xsl as used to clean ead for sova) -->
+	<xsl:include href="ASpaceCleanup.xsl"/>
+
 	<xsl:param name="image-location"/>
+	
+	<!-- Document considered internal if any element other than unitid have audience='internal'
+		 Unitid may contain siris_arc or other alternate identifiers -->
+	<xsl:param name="audience">
+		<xsl:if test="ead:ead//*[not(name()='unitid')][@audience = 'internal']">internal</xsl:if>
+	</xsl:param>
+	
 	<xsl:variable name="archive-logo">
-		<xsl:choose>
+		<xsl:choose>						
 			<xsl:when test="$SI-unit-acronym = 'AAA'">si_AAA_cmyk_horizontal_b&amp;w.png</xsl:when>
 			<xsl:when test="$SI-unit-acronym = 'AAG'">si_SG_cmyk_horizontal_b&amp;w.png</xsl:when>
 			<xsl:when test="$SI-unit-acronym = 'ACMA'">si_ACM_cmyk_horizontal_b&amp;w.png</xsl:when>
@@ -52,77 +63,101 @@
 			<xsl:otherwise>si-logo.png</xsl:otherwise>
 		</xsl:choose>
 	</xsl:variable>
-
 	
-	<xsl:template match="/">
-		<!-- call the template to be extended here and store the result in a variable-->
+	<xsl:template match="/">		
+		<!-- Call the template to be extended here and store the result in a variable-->
+		<!-- This is used to achieve multi-pass processing (cleanup, then second transform for pdf) 
+			especially when both phases use templates that match the same nodes. -->
 		<xsl:variable name="clean_ead">
 			<xsl:apply-templates/>
 		</xsl:variable>
 
-		<!-- node set for first pass-->
+		<!-- Node set for first pass-->
+		<!-- To add more fonts, see also the fop config -->
 		<fo:root xmlns:fo="http://www.w3.org/1999/XSL/Format"
-			font-family="Arial, Arial Unicode MS, NotoSerif, sans-serif">
+			font-family="Arial,Arial Unicode MS,KurintoText,KurintoTextJP,KurintoTextKR,KurintoTextSC,NotoSerif,sans-serif">
 			<xsl:apply-templates mode="step2_pdf" select="$clean_ead"/>
 		</fo:root>
+		
 	</xsl:template>
 
-	<!-- include cleanup template (same xsl as run to clean ead for sova) -->
-	<xsl:include href="ASpaceCleanup.xsl"/>
-
-
-	<!-- define the second pass, aka the pdf templates.
-        lock this down to a mode to control when it is applied-->
-
-	<!-- if audience = internal on any description element, suppress it  -->
-	<!-- 2020-10-09: NCK commented out, so doesn't fail on unpublished Resource
-		<xsl:template match="ead:ead[@audience='internal']" priority="1" mode="step2_pdf"/>
-		<xsl:template match="ead:archdesc/ead:*[@audience='internal']" priority="1" mode="step2_pdf"/>-->
+	<!-- don't include ARKs into dsc contents listing display -->
+	<xsl:template match="ead:unitid[starts-with(@type,'ark')]"/>
 	
-	<xsl:param name="audience">
-		<xsl:if test="ead:ead//*[not(name()='unitid')][@audience = 'internal']">internal</xsl:if>
-	</xsl:param>
-	
-	<!-- Creates the body of the finding aid.-->
+	<!--  Start main page design and layout -->
 	<xsl:template match="ead:ead" mode="step2_pdf">
-		
-		
+		<!-- Set up page types and page layouts -->
 		<fo:layout-master-set>
-			<fo:simple-page-master master-name="pages" page-height="11in" page-width="8.5in"
-				margin="5mm 25mm 5mm 25mm">
-				<fo:region-body margin="20mm 0mm 20mm 0mm"/>
-				<fo:region-before extent="10mm"/>
-				<fo:region-after extent="20mm"/>
+			<!-- Page master for Cover Page -->
+			<!-- The margins you set for the region-body must be greater than or equal to the extents of the the region-before and after -->
+			<fo:simple-page-master master-name="cover-page" page-width="8.5in" page-height="11in" margin="0.75in">
+				<fo:region-body margin-top=".5in" margin-bottom=".25in"/>
+				<fo:region-before extent="0.5in"/>
+				<fo:region-after extent="1in"/>		
 			</fo:simple-page-master>
-			<fo:simple-page-master master-name="cover" page-height="11in" page-width="8.5in" 
-				margin="5mm 25mm 5mm 25mm">
-				<fo:region-body margin="20mm 0mm 20mm 0mm"/>
-				<fo:region-before extent="10mm"/>
-				<fo:region-after extent="50mm"/>		
+			<!-- Page master for Table of Contents -->
+			<fo:simple-page-master master-name="toc" page-width="8.5in" page-height="11in" margin=".75in">
+				<fo:region-body margin-top=".5in" margin-bottom=".25in"/>
+				<fo:region-before extent="0.5in"/>
+				<fo:region-after extent="0.25in"/>
 			</fo:simple-page-master>
-			<fo:simple-page-master master-name="toc" page-height="11in" page-width="8.5in"
-				margin="5mm 25mm 5mm 25mm">
-				<fo:region-body margin="20mm 0mm 20mm 0mm"/>
-				<fo:region-before extent="10mm"/>
-				<fo:region-after extent="20mm"/>
+			<!-- Page master for Finding Aid Contents -->
+			<fo:simple-page-master master-name="contents" page-width="8.5in" page-height="11in" margin=".75in">
+				<fo:region-body margin-top=".5in" margin-bottom=".25in"/>
+				<fo:region-before extent="0.5in"/>
+				<fo:region-after extent="0.25in"/>
 			</fo:simple-page-master>
 		</fo:layout-master-set>
 
-		<!--<xsl:call-template name="generate-bookmarks"/>-->
-		<xsl:call-template name="collectionCoverPage"/>
-		<xsl:call-template name="collectionTOC"/>
-	
-		<!--main document starts here-->
-		<fo:page-sequence master-reference="pages" initial-page-number="1" id="DocumentBody">	
-			
-				<!-- header -->
-				<fo:static-content flow-name="xsl-region-before">
+		<!-- Builds PDF bookmarks for all major sections  -->
+		<xsl:apply-templates select="/ead:ead/ead:archdesc" mode="bookmarks"/>
+		
+		<!-- The fo:page-sequence establishes headers, footers and the body of the page.-->
+		<!-- Sequence: Cover page layout -->
+		<fo:page-sequence master-reference="cover-page">
+			<fo:title>
+				<xsl:value-of select="ead:eadheader/ead:filedesc/ead:titlestmt/ead:titleproper[not(@type='filing')]"/>
+			</fo:title>	
+			<fo:static-content flow-name="xsl-region-after">
+					<xsl:apply-templates select="/ead:ead/ead:eadheader/ead:filedesc/ead:publicationstmt" mode="coverPage"/>
+					<!-- internal footer -->
+					<xsl:if test="$audience = 'internal'">
+						<xsl:call-template name="collection-internal"/>	
+					</xsl:if>	
+			</fo:static-content>			
+			<fo:flow flow-name="xsl-region-body">
+				<fo:block keep-together.within-page="always" text-align="center">
+					<xsl:call-template name="logo"/>
+					<xsl:apply-templates select="/ead:ead/ead:eadheader/ead:filedesc/ead:titlestmt" mode="coverPage"/>
+					<xsl:call-template name="representative-image"/>
 					
-					<fo:table table-layout="fixed" width="100%"
-						font-size="8pt"  margin-top="5mm"> 
-						<!-- width="160mm"   changed 166 to 160? and 86 to 80 for col 1? region before error -->
-						<fo:table-column column-number="1" column-width="80mm"/>
-						<fo:table-column column-number="2" column-width="80mm"/>
+				</fo:block>
+			</fo:flow>
+		</fo:page-sequence>
+		
+		<!-- Sequence: Table of Contents layout -->
+		<fo:page-sequence master-reference="toc"  force-page-count="no-force">		
+			
+			<!-- Page footer -->
+			<xsl:if test="$audience = 'internal'">
+				<fo:static-content flow-name="xsl-region-after">
+					<xsl:call-template name="collection-internal"/>	
+				</fo:static-content>
+			</xsl:if>
+			
+			<!-- Content of page -->
+			<fo:flow flow-name="xsl-region-body">
+				<xsl:apply-templates select="/ead:ead/ead:archdesc" mode="toc"/>
+			</fo:flow>
+		</fo:page-sequence>
+		
+		<!-- Sequence: All the rest -->
+		<fo:page-sequence master-reference="contents" initial-page-number="1" id="DocumentBody">	
+			<!-- Page header -->
+			<fo:static-content flow-name="xsl-region-before" margin-top=".15in">					
+					<fo:table table-layout="fixed" width="100%" font-size="8pt"> 
+						<fo:table-column column-number="1" column-width="50%"/>
+							<fo:table-column column-number="2" column-width="50%"/>
 						<fo:table-body>
 							<fo:table-row>
 								<fo:table-cell column-number="1" display-align="before">
@@ -146,11 +181,10 @@
 							</fo:table-row>
 						</fo:table-body>
 					</fo:table>
-										
-				</fo:static-content>
+			</fo:static-content>
 	
-				<!-- footer -->
-				<fo:static-content flow-name="xsl-region-after">
+			<!-- Page footer-->
+			<fo:static-content flow-name="xsl-region-after">
 					<fo:block-container padding="2mm">
 						<fo:block font-size="8pt" text-align="center" >
 							<xsl:text>Page </xsl:text>
@@ -182,7 +216,7 @@
 							or ead:archdesc/ead:userestrict/*
 							or ead:archdesc/ead:appraisal/*
 							or ead:archdesc/ead:accruals/*">
-							<fo:block xsl:use-attribute-sets="h3" font-weight="bold" id="adminlink">
+							<fo:block xsl:use-attribute-sets="h3" font-weight="bold" id="adminInfo">
 								<xsl:attribute name="border-top">2pt solid #333</xsl:attribute>
 								<xsl:text>Administrative Information</xsl:text>
 							</fo:block>
@@ -217,281 +251,352 @@
 			</fo:page-sequence>		
 	</xsl:template>
 	
-	
-	<xsl:template name="collectionCoverPage">
-		<fo:page-sequence master-reference="cover">
-			<fo:title>
-				<xsl:apply-templates
-					select="ead:eadheader/ead:filedesc/ead:titlestmt/ead:titleproper[not(@type='filing')]"
-					mode="step2_pdf"/>
-			</fo:title>
-				
-			<fo:static-content flow-name="xsl-region-after">
-				<fo:block-container padding="6pt" xsl:use-attribute-sets="normal-text-size">
-					<fo:block>
-						<xsl:apply-templates select="ead:eadheader/ead:filedesc/ead:publicationstmt/ead:publisher"
-							mode="step2_pdf"/>
-					</fo:block>
-					<xsl:for-each select="ead:eadheader/ead:filedesc/ead:publicationstmt/ead:address/ead:addressline">
-						<fo:block>
-							<xsl:value-of select="normalize-space(.)"/>
-						</fo:block>
-					</xsl:for-each>
-					<xsl:for-each select="ead:eadheader/ead:filedesc/ead:publicationstmt/ead:address/ead:addressline/ead:extptr">
-						<fo:block xsl:use-attribute-sets="link">
-							<fo:basic-link external-destination="url('{@*:href}')">
-								<xsl:apply-templates select="@*:title" mode="step2_pdf"/>
-							</fo:basic-link>
-						</fo:block>
-					</xsl:for-each>
-				</fo:block-container>
-				
-				<!-- footer -->
-				<xsl:if test="$audience = 'internal'">
-					<xsl:call-template name="collection-internal"/>	
-				</xsl:if>				
-			</fo:static-content>
-			
-			<fo:flow flow-name="xsl-region-body">
-				<fo:block keep-together.within-page="always" text-align="center">
-					
-					<!--LOGO: set content-width to keep new SI logos within margins, centered -->
-					<xsl:choose>
-						<xsl:when test="$image-location">
-							<fo:block space-after="1cm" line-height="0pt">
-								<fo:external-graphic src="url({$image-location}/{$archive-logo})"
-									width="100%" content-height="100%" content-width="scale-to-fit" scaling="uniform" />					
-							</fo:block>
-						</xsl:when>
-						<xsl:when test="$archive-logo">
-							<fo:block space-after="1cm" line-height="0pt">
-								<fo:external-graphic src="url({$archive-logo})"
-									width="100%" content-height="100%" content-width="scale-to-fit" scaling="uniform" />					
-							</fo:block>
-							</xsl:when>
-						<xsl:otherwise>
-							<fo:block space-after="1cm">
-								<fo:external-graphic src="si-logo.png"
-									width="100%" content-height="100%" content-width="scale-to-fit" scaling="uniform" />
-							</fo:block>
-						</xsl:otherwise>
-					</xsl:choose>
-					
-					<fo:block xsl:use-attribute-sets="h1">
-						<xsl:apply-templates
-							select="ead:eadheader/ead:filedesc/ead:titlestmt/ead:titleproper[not(@type='filing')]"
-							mode="step2_pdf"/>
-					</fo:block>
-					<fo:block xsl:use-attribute-sets="h4">
-						<xsl:apply-templates
-							select="ead:eadheader/ead:filedesc/ead:titlestmt/ead:subtitle"
-							mode="step2_pdf"/>
-					</fo:block>
-
-					<xsl:if test="$SI-unit-acronym = 'NMAH'">
-						<fo:block xsl:use-attribute-sets="h4">
-							<xsl:value-of select="ead:eadheader/ead:eadid"/>
-						</fo:block>
-					</xsl:if>
-
-					<fo:block xsl:use-attribute-sets="h4">
-						<xsl:value-of select="ead:eadheader/ead:filedesc/ead:titlestmt/ead:author"/>
-					</fo:block>
-
-					<fo:block xsl:use-attribute-sets="h4">
-						<xsl:apply-templates
-							select="ead:eadheader/ead:filedesc/ead:titlestmt/ead:sponsor"
-							mode="step2_pdf"/>
-					</fo:block>
-
-					<fo:block xsl:use-attribute-sets="h4">
-						<xsl:apply-templates
-							select="ead:eadheader/ead:filedesc/ead:publicationstmt//ead:date"
-							mode="step2_pdf"/>
-					</fo:block>
-
-					
-					<!-- NCK 9/20/2015: adds representative images on cover page-->
-					<xsl:variable name="representativeImage"
-						select="ead:archdesc/ead:dao[matches(lower-case(@*:role),'representative')]/@*:href"/>
-					
-					<xsl:if test="$representativeImage">
-						<fo:block-container space-before="15pt" space-after="15pt">
-							<fo:block >
-								<fo:external-graphic src="url({$representativeImage})" content-height="200pt" 
-									border-color="grey" border-style="groove" border-width="medium"
-									padding="2mm"/>
-							</fo:block>
-						</fo:block-container>
-					</xsl:if>
-					
-					<!-- collection-watermark when internal-->
-					<!--<xsl:if test="$audience='internal'">
-						<fo:block-container position="absolute" top="2cm" left="0cm">
-							<xsl:call-template name="collection-watermark"/>
-						</fo:block-container>
-					</xsl:if>-->
-					
-				</fo:block>						
-			</fo:flow>
-		</fo:page-sequence>
-	</xsl:template>
-
-
-	<xsl:template name="collectionTOC">
-		<fo:page-sequence master-reference="toc" force-page-count="no-force">
-			
-			
-			<!-- 2020-10-13: Add internal  -->
-			<!-- footer -->
-			<xsl:if test="$audience = 'internal'">
-				<fo:static-content flow-name="xsl-region-after">
-					<xsl:call-template name="collection-internal"/>	
-				</fo:static-content>
+	<!-- Cover page templates -->
+	<xsl:template match="ead:titlestmt" mode="coverPage">
+		<fo:block-container id="cover-page" >
+			<fo:block xsl:use-attribute-sets="h1">
+				<xsl:apply-templates select="ead:titleproper[not(@type='filing')]" mode="step2_pdf"/>
+			</fo:block>
+			<xsl:if test="ead:subtitle">
+				<fo:block xsl:use-attribute-sets="h4"><xsl:apply-templates select="ead:subtitle" mode="step2_pdf"/></fo:block>
 			</xsl:if>
-			
-			
-			<fo:flow flow-name="xsl-region-body">
-				<fo:block xsl:use-attribute-sets="h2" text-align="center" id="toc"
-					space-after="0.3in">Table of Contents</fo:block>
-
-				<fo:block xsl:use-attribute-sets="h4" text-align-last="justify">
-					<fo:basic-link internal-destination="{generate-id(ead:archdesc/ead:did)}">
-							<xsl:value-of select="'Collection Overview'"/>
-						</fo:basic-link>
-						<fo:leader leader-pattern="dots"/>
-					<fo:page-number-citation ref-id="{generate-id(ead:archdesc/ead:did)}"/>
+		
+			<xsl:if test="$SI-unit-acronym = 'NMAH'">
+				<fo:block xsl:use-attribute-sets="h4">
+					<xsl:value-of select="/ead:ead/ead:eadheader/ead:eadid"/>
 				</fo:block>
-
-				<!-- admin notes -->
-				<xsl:if test="ead:archdesc/ead:acqinfo/* or ead:archdesc/ead:processinfo/* or ead:archdesc/ead:prefercite/*	
-					or ead:archdesc/ead:custodialhist/* or ead:archdesc/ead:otherfindaid/* 
-					or ead:archdesc/ead:relatedmaterial/* or ead:archdesc/ead:separatedmaterial/* 
-					or ead:archdesc/ead:appraisal/* or ead:archdesc/ead:accruals/*">
+			</xsl:if>
+		
+			<fo:block xsl:use-attribute-sets="h4">
+				<xsl:value-of select="ead:author"/>
+			</fo:block>
 					
-				<fo:block xsl:use-attribute-sets="h4" text-align-last="justify">
-						<fo:basic-link internal-destination="adminlink">
-							<xsl:text>Administrative Information</xsl:text>
-						</fo:basic-link>
-						<fo:leader leader-pattern="dots"/>
-						<fo:page-number-citation ref-id="adminlink"/>
+			<fo:block xsl:use-attribute-sets="h4">
+				<xsl:apply-templates select="ead:sponsor" mode="step2_pdf"/>
+			</fo:block>
+			
+			<fo:block xsl:use-attribute-sets="h4">
+				<xsl:value-of select="/ead:ead/ead:eadheader/ead:filedesc/ead:publicationstmt//ead:date"/>
+			</fo:block>
+		</fo:block-container>
+	</xsl:template>
+	<xsl:template match="ead:publicationstmt" mode="coverPage">
+		<fo:block-container xsl:use-attribute-sets="normal-text-size">
+				<fo:block>
+					<xsl:apply-templates select="ead:publisher" mode="step2_pdf"/>
 				</fo:block>
-				</xsl:if>
-				
-				<!-- descriptive notes -->
-				<xsl:for-each select="ead:archdesc/ead:bioghist
-			    	| ead:archdesc/ead:scopecontent | ead:archdesc/ead:arrangement
-			    	| ead:archdesc/ead:bibliography | ead:archdesc/ead:odd">
-					<fo:block xsl:use-attribute-sets="h4" text-align-last="justify">
-						<fo:basic-link internal-destination="{@id}">
-							<xsl:apply-templates select="ead:head" mode="step2_pdf"/>
-							<fo:leader leader-pattern="dots"/>
-							<fo:page-number-citation ref-id="{@id}"/>
+				<!--<xsl:apply-templates select="ead:address" mode="step2_pdf"/>-->
+				<xsl:for-each select="ead:address/ead:addressline">
+					<fo:block> <xsl:value-of select="normalize-space(.)"/> </fo:block>
+				</xsl:for-each>
+				<xsl:for-each select="ead:address/ead:addressline/ead:extptr">
+					<fo:block xsl:use-attribute-sets="link">
+						<fo:basic-link external-destination="url('{@*:href}')">
+							<xsl:apply-templates select="@*:title" mode="step2_pdf"/>
 						</fo:basic-link>
 					</fo:block>
 				</xsl:for-each>
-					
-				<xsl:for-each select="ead:archdesc/ead:controlaccess | ead:archdesc/ead:dsc">
-						<fo:block xsl:use-attribute-sets="h4" text-align-last="justify">
-							<fo:basic-link internal-destination="{generate-id(.)}">
+			
+			</fo:block-container>
+	</xsl:template>
+	<xsl:template name="representative-image">
+		<!-- NCK 9/20/2015: adds representative images on cover page-->
+		<xsl:variable name="representativeImage" select="ead:archdesc/ead:dao[matches(lower-case(@*:role),'representative')][1]/@*:href"/>
+		
+		<xsl:if test="$representativeImage">
+			<fo:block-container space-before="15pt" space-after="15pt">
+				<fo:block >
+					<fo:external-graphic src="url({$representativeImage})" content-height="200pt" 
+						border-color="grey" border-style="groove" border-width="medium" padding="2mm"/>
+				</fo:block>
+			</fo:block-container>
+		</xsl:if>
+		
+	</xsl:template>
+	<xsl:template name="logo">
+		<!--LOGO: set content-width to keep new SI logos within margins, centered -->
+		<xsl:choose>
+			<xsl:when test="$image-location">
+				<fo:block>
+					<fo:external-graphic src="url({$image-location}/{$archive-logo})"
+						width="100%" content-height="100%" content-width="scale-to-fit" scaling="uniform" />					
+				</fo:block>
+			</xsl:when>
+			<xsl:when test="$archive-logo">
+				<fo:block>
+					<fo:external-graphic src="url({$archive-logo})"
+						width="100%" content-height="100%" content-width="scale-to-fit" scaling="uniform" />					
+				</fo:block>
+			</xsl:when>
+			<xsl:otherwise>
+				<fo:block>
+					<fo:external-graphic src="si-logo.png"
+						width="100%" content-height="100%" content-width="scale-to-fit" scaling="uniform" />
+				</fo:block>
+			</xsl:otherwise>
+		</xsl:choose>
+		
+	</xsl:template>
+	
+	<!-- Named template to link back to the table of contents  -->
+	<xsl:template name="return-toc">
+		<fo:block font-size="8pt" margin-top="12pt" margin-bottom="18pt"
+			font-style="italic" text-align="right" keep-with-previous.within-page="always">
+			
+			<fo:basic-link text-decoration="none" internal-destination="toc" color="#0D6CB6">
+				<xsl:text>Return to Table of Contents</xsl:text>
+			</fo:basic-link>
+		</fo:block>
+	</xsl:template>
+	
+	<!-- Generates PDF Bookmarks -->
+	<xsl:template match="ead:archdesc" mode="bookmarks">
+		<fo:bookmark-tree>
+			<fo:bookmark internal-destination="cover-page">
+				<fo:bookmark-title>Title Page</fo:bookmark-title>
+			</fo:bookmark>
+			<xsl:if test="ead:did">
+				<fo:bookmark internal-destination="{local:buildID(ead:did)}">
+					<fo:bookmark-title>Collection Overview</fo:bookmark-title>
+				</fo:bookmark>
+			</xsl:if>
+			<!-- Administrative Information  -->
+			<xsl:if test="ead:accessrestrict or ead:userestrict or ead:custodhist or ead:accruals or ead:altformavail or ead:acqinfo or
+				ead:processinfo or ead:appraisal or ead:originalsloc or ead:otherfindaid or ead:odd">
+				<fo:bookmark internal-destination="adminInfo">
+					<fo:bookmark-title>Administrative Information</fo:bookmark-title>
+				</fo:bookmark>
+			</xsl:if>
+			<xsl:if test="ead:bioghist">
+				<fo:bookmark internal-destination="{local:buildID(ead:bioghist[1])}">
+					<fo:bookmark-title><xsl:value-of select="local:tagName(ead:bioghist[1])"/></fo:bookmark-title>
+				</fo:bookmark>
+			</xsl:if>
+			<xsl:if test="ead:scopecontent">
+				<fo:bookmark internal-destination="{local:buildID(ead:scopecontent[1])}">
+					<fo:bookmark-title><xsl:value-of select="local:tagName(ead:scopecontent[1])"/></fo:bookmark-title>
+				</fo:bookmark>
+			</xsl:if>
+			<xsl:if test="ead:arrangement">
+				<fo:bookmark internal-destination="{local:buildID(ead:arrangement[1])}">
+					<fo:bookmark-title><xsl:value-of select="local:tagName(ead:arrangement[1])"/></fo:bookmark-title>
+				</fo:bookmark>
+			</xsl:if>
+			<!-- Related Materials -->
+			<xsl:if test="ead:relatedmaterial or ead:separatedmaterial">
+				<fo:bookmark internal-destination="relMat">
+					<fo:bookmark-title>Related Materials</fo:bookmark-title>
+				</fo:bookmark>
+			</xsl:if>
+			
+			<xsl:if test="ead:controlaccess">
+				<fo:bookmark internal-destination="{local:buildID(ead:controlaccess[1])}">
+					<fo:bookmark-title>Names and Subjects</fo:bookmark-title>
+				</fo:bookmark>
+			</xsl:if>
+			
+			<xsl:if test="ead:phystech">
+				<fo:bookmark internal-destination="{local:buildID(ead:phystech[1])}">
+					<fo:bookmark-title><xsl:value-of select="local:tagName(ead:phystech[1])"/></fo:bookmark-title>
+				</fo:bookmark>
+			</xsl:if>
+			
+			<xsl:if test="ead:bibliography">
+				<fo:bookmark internal-destination="{local:buildID(ead:bibliography[1])}">
+					<fo:bookmark-title><xsl:value-of select="local:tagName(ead:bibliography[1])"/></fo:bookmark-title>
+				</fo:bookmark>
+			</xsl:if>
+			<xsl:if test="ead:index">
+				<fo:bookmark internal-destination="{local:buildID(ead:index[1])}">
+					<fo:bookmark-title><xsl:value-of select="local:tagName(ead:index[1])"/></fo:bookmark-title>
+				</fo:bookmark>
+			</xsl:if>
+			
+			<!-- Build Container List menu and submenu -->
+			<xsl:for-each select="ead:dsc">
+				<xsl:if test="child::*">
+					<fo:bookmark internal-destination="{local:buildID(.)}">
+						<fo:bookmark-title>Container Listing</fo:bookmark-title>
+					</fo:bookmark>
+				</xsl:if>
+				<!--Creates a submenu for collections, record groups and series and fonds-->
+				<xsl:for-each select="child::*[@level = 'collection']  | child::*[@level = 'recordgrp']  | child::*[@level = 'series'] | child::*[@level = 'fonds']">
+					<fo:bookmark internal-destination="{local:buildID(.)}">
+						<fo:bookmark-title>
+							<xsl:choose>
+								<xsl:when test="ead:head">
+									<xsl:apply-templates select="child::*/ead:head" mode="step2_pdf"/>
+								</xsl:when>
+								<xsl:otherwise>
+									<xsl:value-of select="ead:did/ead:unitid[not(@audience='internal')]"/>
+									<xsl:text>: </xsl:text>
+									<xsl:value-of select="ead:did/ead:unittitle"/>
+								</xsl:otherwise>
+							</xsl:choose>
+						</fo:bookmark-title>
+					</fo:bookmark>
+					<!-- Creates a submenu for subfonds, subgrp or subseries -->
+					<xsl:for-each select="child::*[@level = 'subfonds'] | child::*[@level = 'subgrp']  | child::*[@level = 'subseries']">
+						<fo:bookmark internal-destination="{local:buildID(.)}">
+							<fo:bookmark-title>
 								<xsl:choose>
-									<xsl:when test="name() = 'controlaccess'">
-										<xsl:value-of select="'Names and Subjects'"/>
-									</xsl:when>
-									<xsl:when test="name() = 'dsc'">
-										<xsl:value-of select="'Container Listing'"/>
-										
+									<xsl:when test="ead:head">
+										<xsl:apply-templates select="child::*/ead:head" mode="step2_pdf"/>
 									</xsl:when>
 									<xsl:otherwise>
-										<xsl:value-of select="'Notes'"/>
+										<xsl:value-of select="local:capitalize-first-word(@level)"/>
+										<xsl:value-of select="ead:did/ead:unitid[not(@audience='internal')]"/>
+										<xsl:text>: </xsl:text>
+										<xsl:value-of select="ead:did/ead:unittitle"/>
 									</xsl:otherwise>
-									
 								</xsl:choose>
-							</fo:basic-link>
-							<fo:leader leader-pattern="dots"/>
-							<fo:page-number-citation ref-id="{generate-id(.)}"/>
-						</fo:block>
+							</fo:bookmark-title>
+						</fo:bookmark>
 					</xsl:for-each>
-
-				<xsl:if test="ead:archdesc/ead:dsc/*">
-					<xsl:for-each select="ead:archdesc/ead:dsc/ead:*[@level='series' or @level='subseries'or @level='subgrp'	or @level='subcollection']
-						|  ead:archdesc/ead:dsc/ead:*/ead:index">
-
-						<fo:block text-align-last="justify" margin-left="25pt"
-							space-after="5pt" > <!-- not "h4", not keepwithin  -->
-
-							<xsl:if test="ead:did">
-								<fo:basic-link internal-destination="{@id}">
-									<xsl:call-template name="dscSection_unitid"/>
-
-									<xsl:choose>
-										<xsl:when test="'&quot;' = substring(normalize-space(ead:did/ead:unittitle[1]), 
-										string-length(normalize-space(ead:did/ead:unittitle[1]))) and ead:did/ead:unitdate">
-											<xsl:value-of
-												select="substring(normalize-space(ead:did/ead:unittitle[1]),1, 
-											string-length(normalize-space(ead:did/ead:unittitle[1])) -1)"/>
-											<xsl:text>," </xsl:text>
-										</xsl:when>
-										<xsl:otherwise>
-											<xsl:value-of
-												select="normalize-space(ead:did/ead:unittitle)"/>
-											
-											<xsl:if test="ead:did/ead:unitdate">
-												<xsl:text>, </xsl:text>
-											</xsl:if>
-										</xsl:otherwise>
-									</xsl:choose>
-									
-									<xsl:apply-templates
-										select="ead:did/ead:unitdate[not(contains(., 'undated'))][not(@type='bulk')]"
-										mode="step2_pdf"/>
-
-									<xsl:if test="ead:did/ead:unitdate[preceding-sibling::ead:unitdate][(contains(., 'undated'))]
-										or
-										ead:did/ead:unitdate[following-sibling::ead:unitdate][(contains(., 'undated'))]">
-										<xsl:text>, </xsl:text>
-									</xsl:if>
-									
-									<xsl:apply-templates
-										select="ead:did/ead:unitdate[(contains(., 'undated'))]"
-										mode="step2_pdf"/>
-										
-									<xsl:apply-templates
-										select="ead:did/ead:unitdate[@type = 'bulk']"
-										mode="step2_pdf"/>
-										
-									<fo:leader leader-pattern="dots"/>
-
-									<fo:page-number-citation ref-id="{@id}"/>
-
-								</fo:basic-link>
-							</xsl:if>
+				</xsl:for-each>
+			</xsl:for-each>
+		</fo:bookmark-tree>
+	</xsl:template>
+	
+	<!-- Table of Contents -->
+	<xsl:template match="ead:archdesc" mode="toc">
+		<fo:block line-height="18pt">
+			<fo:block font-size="16pt" id="toc" text-align="center">Table of Contents</fo:block>
+			
+			<fo:block-container xsl:use-attribute-sets="section" 
+				text-align="justify" text-indent="0in"
+				text-align-last="justify" last-line-end-indent=".25in">
+				
+				<xsl:if test="ead:did">					
+					<fo:block>
+						<fo:basic-link internal-destination="{local:buildID(ead:did)}">Collection Overview</fo:basic-link>
+						<xsl:text>&#160;&#160;</xsl:text>
+						<fo:leader leader-pattern="dots"/>
+						<xsl:text>&#160;&#160;</xsl:text>
+						<fo:page-number-citation ref-id="{local:buildID(ead:did)}"/>
+					</fo:block>
+				</xsl:if>
+				<!-- Administrative Information  -->
+				<xsl:if test="ead:accessrestrict or ead:userestrict or ead:custodhist or ead:accruals or ead:altformavail or ead:acqinfo or
+					ead:processinfo or ead:appraisal or ead:originalsloc
+					or ead:prefercite or ead:relatedmaterial or ead:separatedmaterial">
+					<fo:block>
+						<fo:basic-link internal-destination="adminInfo">Administrative Information</fo:basic-link>
+						<xsl:text>&#160;&#160;</xsl:text>
+						<fo:leader leader-pattern="dots"/>
+						<xsl:text>&#160;&#160;</xsl:text>
+						<fo:page-number-citation ref-id="adminInfo"/>
+					</fo:block>
+				</xsl:if>
+				<xsl:if test="ead:bioghist">
+					<fo:block>
+						<fo:basic-link internal-destination="{local:buildID(ead:bioghist[1])}"><xsl:value-of select="local:tagName(ead:bioghist[1])"/></fo:basic-link>
+						<xsl:text>&#160;&#160;</xsl:text>
+						<fo:leader leader-pattern="dots"/>
+						<xsl:text>&#160;&#160;</xsl:text>
+						<fo:page-number-citation ref-id="{local:buildID(ead:bioghist[1])}"/>
+					</fo:block>
+				</xsl:if>
+				<xsl:if test="ead:scopecontent">
+					<fo:block>
+						<fo:basic-link internal-destination="{local:buildID(ead:scopecontent[1])}"><xsl:value-of select="local:tagName(ead:scopecontent[1])"/></fo:basic-link>
+						<xsl:text>&#160;&#160;</xsl:text>
+						<fo:leader leader-pattern="dots"/>
+						<xsl:text>&#160;&#160;</xsl:text>
+						<fo:page-number-citation ref-id="{local:buildID(ead:scopecontent[1])}"/>
+					</fo:block>
+				</xsl:if>
+				<xsl:if test="ead:arrangement">
+					<fo:block>
+						<fo:basic-link internal-destination="{local:buildID(ead:arrangement[1])}"><xsl:value-of select="local:tagName(ead:arrangement[1])"/></fo:basic-link>
+						<xsl:text>&#160;&#160;</xsl:text>
+						<fo:leader leader-pattern="dots"/>
+						<xsl:text>&#160;&#160;</xsl:text>
+						<fo:page-number-citation ref-id="{local:buildID(ead:arrangement[1])}"/>
+					</fo:block>
+				</xsl:if>
+				<xsl:if test="ead:controlaccess">
+					<fo:block>
+						<fo:basic-link internal-destination="{local:buildID(ead:controlaccess[1])}">Names and Subjects</fo:basic-link>
+						<xsl:text>&#160;&#160;</xsl:text>
+						<fo:leader leader-pattern="dots"/>
+						<xsl:text>&#160;&#160;</xsl:text>
+						<fo:page-number-citation ref-id="{local:buildID(ead:controlaccess[1])}"/>
+					</fo:block>
+				</xsl:if>
+				<xsl:if test="ead:phystech">
+					<fo:block>
+						<fo:basic-link internal-destination="{local:buildID(ead:phystech[1])}"><xsl:value-of select="local:tagName(ead:phystech[1])"/></fo:basic-link>
+						<xsl:text>&#160;&#160;</xsl:text>
+						<fo:leader leader-pattern="dots"/>
+						<xsl:text>&#160;&#160;</xsl:text>
+						<fo:page-number-citation ref-id="{local:buildID(ead:phystech[1])}"/>
+					</fo:block>
+				</xsl:if>
+				<xsl:if test="ead:bibliography">
+					<fo:block>
+						<fo:basic-link internal-destination="{local:buildID(ead:bibliography[1])}"><xsl:value-of select="local:tagName(ead:bibliography[1])"/></fo:basic-link>
+						<xsl:text>&#160;&#160;</xsl:text>
+						<fo:leader leader-pattern="dots"/>
+						<xsl:text>&#160;&#160;</xsl:text>
+						<fo:page-number-citation ref-id="{local:buildID(ead:bibliography[1])}"/>
+					</fo:block>
+				</xsl:if>
+				<xsl:if test="ead:index">
+					<fo:block>
+						<fo:basic-link internal-destination="{local:buildID(ead:index[1])}"><xsl:value-of select="local:tagName(ead:index[1])"/></fo:basic-link>
+						<xsl:text>&#160;&#160;</xsl:text>
+						<fo:leader leader-pattern="dots"/>
+						<xsl:text>&#160;&#160;</xsl:text>
+						<fo:page-number-citation ref-id="{local:buildID(ead:index[1])}"/>
+					</fo:block>
+				</xsl:if>
+				
+				<!-- Build Container List menu and submenu -->
+				<xsl:for-each select="ead:dsc">
+					<xsl:if test="child::*">
+						<fo:block >
+							<fo:basic-link internal-destination="{local:buildID(.)}">Container Listing</fo:basic-link>
+							<xsl:text>&#160;&#160;</xsl:text>
+							<fo:leader leader-pattern="dots"/>
+							<xsl:text>&#160;&#160;</xsl:text>
+							<fo:page-number-citation ref-id="{local:buildID(.)}"/>
 						</fo:block>
-
+					</xsl:if>
+					<!--Creates a submenu for collections, record groups and series and fonds-->
+					<xsl:for-each select="child::*[@level='series' or @level='subseries'or @level='subgrp'	or @level='subcollection']" >
+						<!-- |  ead:*/ead:index" -->
+						
+						<xsl:if test="ead:did">
+							<fo:block margin-left=".5in">
+								<fo:basic-link internal-destination="{local:buildID(.)}">
+									<xsl:call-template name="toc_unitid-title-date"/>
+								</fo:basic-link>
+								<xsl:text>&#160;&#160;</xsl:text>
+								<fo:leader leader-pattern="dots"/>
+								<xsl:text>&#160;&#160;</xsl:text>
+								<fo:page-number-citation ref-id="{local:buildID(.)}"/>
+							</fo:block>
+						</xsl:if>
+							
 						<!-- a contents level index (series, subseries, subgrp) -->
-						<xsl:if test="ead:index">
-							<fo:block xsl:use-attribute-sets="h4" text-align-last="justify" margin-left="35pt">
+						<!--<xsl:if test="ead:index">
+							<fo:block  margin-left="1in" margin-right="0in">
 								<fo:basic-link internal-destination="{ead:index/@id}">
 									<xsl:value-of select="normalize-space(ead:index/ead:head)"/>
 									<fo:leader leader-pattern="dots"/>
 									<fo:page-number-citation ref-id="{ead:index/@id}"/>
 								</fo:basic-link>
 							</fo:block>
-						</xsl:if>
+						</xsl:if>-->
+						
 					</xsl:for-each>
-					<!--This ends the section that causes the series/subseries titles to appear 
-						in the table of contents.-->
-				</xsl:if>
-
-				<!--MDC:  add the AAA ead:odd links here?-->
-
-				<!--End of the table of contents. -->
-			</fo:flow>
-		
-			
-		</fo:page-sequence>
+				</xsl:for-each>
+			</fo:block-container>
+		</fo:block>
 	</xsl:template>
-
+	
+	<!-- Internal warning -->
 	<xsl:template name="collection-internal">
 		<fo:block font-size="10pt" text-align="center" font-weight="bold" color="red"
 			border-color="gray" border-style="groove" border-width="medium" padding="2mm"> This
@@ -499,6 +604,40 @@
 		</fo:block>
 	</xsl:template>
 
+	<xsl:template name="toc_unitid-title-date">
+		<xsl:if test="ead:did/ead:unitid[not(@audience='internal')]">
+			<xsl:if test="@level = 'series'">
+				<xsl:value-of select="local:capitalize-first-word(@level)"/>
+				<xsl:text> </xsl:text>
+			</xsl:if>
+			<xsl:if test="@level = 'subseries'">
+				<xsl:value-of select="local:capitalize-first-word(@level)"/>
+				<xsl:text> </xsl:text>
+			</xsl:if>
+			<xsl:value-of select="replace(ead:did/ead:unitid[not(@audience='internal')][1],
+				local:uppercase-first-word(@level),'')"/>
+			<xsl:text>: </xsl:text>
+		</xsl:if>
+		
+		<!-- Add Title -->
+		<xsl:apply-templates select="ead:did/ead:unittitle" mode="step2_pdf"/>
+		
+		
+		<xsl:if test="ead:did/ead:unitdate">
+			<xsl:text>, </xsl:text>
+			<!-- Add the inclusive dates first -->
+			<xsl:apply-templates select="ead:did/ead:unitdate[not(contains(., 'undated'))][not(@type='bulk')]" mode="step2_pdf"/>
+			<!-- Separator for undated -->
+			<xsl:if test="ead:did/ead:unitdate[preceding-sibling::ead:unitdate][(contains(., 'undated'))] or ead:did/ead:unitdate[following-sibling::ead:unitdate][(contains(., 'undated'))]">
+				<xsl:text>, </xsl:text>
+			</xsl:if>
+			<!-- Add any undated -->
+			<xsl:apply-templates select="ead:did/ead:unitdate[(contains(., 'undated'))]" mode="step2_pdf"/>
+			<!-- Add bulk dates last -->
+			<xsl:apply-templates select="ead:did/ead:unitdate[@type = 'bulk']" mode="step2_pdf"/> 
+		</xsl:if>
+	</xsl:template>
+	
 	<xsl:template name="dscSection_unitid">
 		<xsl:if test="ead:did/ead:unitid[not(@audience='internal')]">
 			
@@ -507,8 +646,7 @@
 				<xsl:text> </xsl:text>
 			</xsl:if>
 			
-			<!-- Does anyone else want "subseries" to precede the text, as well?-->
-			<xsl:if test="@level = 'subseries' and $SI-unit-acronym eq 'NMAH'">
+			<xsl:if test="@level = 'subseries'">
 				<xsl:value-of select="local:capitalize-first-word(@level)"/>
 				<xsl:text> </xsl:text>
 			</xsl:if>
@@ -519,12 +657,10 @@
 		</xsl:if>
 	</xsl:template>
 	
-	<!-- don't include ARKs into any dsc contents listing display -->
-	<xsl:template match="ead:c/ead:did/ead:unitid[@type='ark']"/>
+	
 	
 	<!--This template creates a table for the Overview, inserts the head and then
-each of the other did and collection-level dao elements.  To change the order of appearance of these
-elements, change the sequence of the apply-templates statements.-->
+		each of the other did and collection-level dao elements. -->
 	<xsl:template mode="step2_pdf" match="ead:archdesc/ead:did" name="collectionOverview">
 		<fo:table table-layout="fixed" width="100%"> <!-- width="166mm" -->
 			<fo:table-column column-width="20%"/>
@@ -560,7 +696,7 @@ elements, change the sequence of the apply-templates statements.-->
 					</fo:table-row>	
 				</xsl:for-each-group>
 				
-				<xsl:for-each-group select="ead:unitid[not(@audience='internal')][not(@type='ark')]" group-by="name()">
+				<xsl:for-each-group select="ead:unitid[not(@audience='internal')]" group-by="name()">
 					<fo:table-row>	
 						<xsl:call-template name="collectionOverviewTable"/>
 					</fo:table-row>	
@@ -580,8 +716,6 @@ elements, change the sequence of the apply-templates statements.-->
 					</fo:table-row>	
 				</xsl:for-each-group>
 				
-				<!-- reminder:  ASpace 3.x now has a standard way of specifying 'representative' digital objects, which does not rely on xlink:role.  will need to address, eventually...
-					but now now-->
 				<xsl:for-each-group select="ead:dao[not(lower-case(@*:role) = 'representative-image')]
 					| following-sibling::ead:dao[not(lower-case(@*:role) = 'representative-image')]" 
 					group-by="name()">
@@ -589,42 +723,21 @@ elements, change the sequence of the apply-templates statements.-->
 					<fo:table-row>	
 						<xsl:call-template name="collectionOverviewTable"/>
 					</fo:table-row>	
-				</xsl:for-each-group>
-				
-				<!-- i'm not sure about this approach, but i am following it for now -->
-				<xsl:for-each-group select="ead:daogrp | following-sibling::ead:daogrp" 
-					group-by="name()">
-					<xsl:sort select="current-grouping-key()" order="descending"/>
-					<fo:table-row>	
-						<xsl:call-template name="collectionOverviewTable"/>
-					</fo:table-row>	
+					
 				</xsl:for-each-group>
 				
 				<xsl:for-each-group select="ead:container" group-by="@id|@parent">
 					<fo:table-row>	
 						<xsl:call-template name="collectionOverviewTable"/>
 					</fo:table-row>	
+					
 				</xsl:for-each-group>
 				
-				<!-- 2021-11-11: if we want to include ARK, add record link to overview ? -->
-				<!--<xsl:for-each-group select="ead:unitid[(@type='ark')]" group-by="name()">
-					<fo:table-row>	
-						<xsl:call-template name="collectionOverviewTable"/>
-					</fo:table-row>	
-				</xsl:for-each-group>
-				-->
+			
 			</fo:table-body>
 	
 		</fo:table>
 	</xsl:template>
-	
-	<!-- 2021-11-11:  if we want to include ARK as record link:
-		overview record link: include ARK href, for the first available ark id (repeated arks may be superceded arks) -->
-	<!--<xsl:template match="ead:archdesc/ead:did/ead:unitid[@type='ark'][1]" mode="step2_pdf">
-			<fo:block xsl:use-attribute-sets="paragraph">
-				<xsl:apply-templates select="ead:extref/@*:href" mode="step2_pdf"/>
-			</fo:block>
-	</xsl:template>-->
 	
 	<xsl:template name="collectionOverviewTable">
 		<fo:table-cell display-align="before" padding-bottom="5pt" padding-top="5pt">
@@ -656,11 +769,6 @@ elements, change the sequence of the apply-templates statements.-->
 						<xsl:call-template name="digital_content"/>
 					</xsl:if>
 					
-					<!-- again, i'm not accustomed to this approach yet, but mimicing it for now -->
-					<xsl:if test="matches(current-grouping-key(),'daogrp')">
-						<xsl:call-template name="daogrp_content"/>
-					</xsl:if>
-					
 					<xsl:if test="matches(name(),'container')">
 						<xsl:call-template name="container_details"/>
 					</xsl:if>
@@ -673,7 +781,8 @@ elements, change the sequence of the apply-templates statements.-->
 
 
 	<!--This template formats the top-level controlaccess element.
-	It begins by testing to see if there is any controlled access element with content. It then invokes one of two templates 	for the children of controlaccess.  -->	
+	It begins by testing to see if there is any controlled access element with content. 
+	It then invokes one of two templates for the children of controlaccess.  -->	
 	<xsl:template match="ead:archdesc/ead:controlaccess[normalize-space()]" mode="step2_pdf">
 		<fo:block  xsl:use-attribute-sets="h3" id="{generate-id(.)}">
 			<xsl:attribute name="border-top">2pt solid #333</xsl:attribute>
@@ -1008,7 +1117,7 @@ elements, change the sequence of the apply-templates statements.-->
 		
 	</xsl:template>
 	
-	<!--This template formats the head element of top-level elements within administrative information.-->
+	<!-- Administrative Information -->
 	<xsl:template match="ead:archdesc/ead:acqinfo | ead:archdesc/ead:custodhist |
 		ead:archdesc/ead:separatedmaterial | ead:archdesc/ead:originalsloc | ead:archdesc/ead:relatedmaterial | ead:archdesc/ead:otherfindaid |
 		ead:archdesc/ead:altformavail | ead:archdesc/ead:processinfo |
@@ -1016,9 +1125,7 @@ elements, change the sequence of the apply-templates statements.-->
 		ead:archdesc/ead:userestrict | ead:archdesc/ead:appraisal |
 		ead:archdesc/ead:accruals " mode="step2_pdf">
 		<fo:block margin-left="25pt" xsl:use-attribute-sets="h4" id="{@id}">
-			<fo:inline>
-				<xsl:value-of select="local:tagName(.)"/>
-			</fo:inline>
+			<fo:inline> <xsl:value-of select="local:tagName(.)"/> </fo:inline>
 		</fo:block>
 		<fo:block>
 			<xsl:attribute name="font-size">10pt</xsl:attribute>
@@ -1030,7 +1137,7 @@ elements, change the sequence of the apply-templates statements.-->
 		</fo:block>
 	</xsl:template>
 
-	<!--Next several templates formats the head element of top-level elements for other, non-administrative information.-->
+	<!-- Descriptive notes (non-administrative information) -->
 	<xsl:template match="ead:archdesc/ead:bibliography | ead:archdesc/ead:phystech" mode="step2_pdf" >
 		<fo:block xsl:use-attribute-sets="h3" id="{@id}">
 			<xsl:attribute name="border-top">2pt solid #333</xsl:attribute>
@@ -1114,7 +1221,6 @@ elements, change the sequence of the apply-templates statements.-->
 	<!-- Formats dsc level index and child elements; -->
 	<!-- could consider grouping indexentry elements by type (i.e. corpname, subject...) -->
 	<xsl:template mode="step2_pdf" match="ead:c/ead:index">
-		<xsl:comment>DSC level index</xsl:comment>
 		<fo:block xsl:use-attribute-sets="h3" id="{ead:c/ead:index/@id}">
 			<xsl:apply-templates select="ead:head" mode="step2_pdf"/>
 		</fo:block>
@@ -1150,7 +1256,7 @@ elements, change the sequence of the apply-templates statements.-->
 
 
 	
-
+	<!-- Container listing -->
 	<xsl:template mode="step2_pdf" match="ead:dsc">
 		<fo:block id="{generate-id()}" page-break-before="always" xsl:use-attribute-sets="h3" font-weight="bold">
 			<xsl:attribute name="border-top">2pt solid #333</xsl:attribute>
@@ -1251,14 +1357,6 @@ elements, change the sequence of the apply-templates statements.-->
 							</fo:block>
 						</xsl:for-each-group>
 						
-						<xsl:for-each-group select="ead:did/ead:daogrp" group-by="local-name()">
-							<fo:block keep-with-next.within-page="always">
-								<xsl:for-each select="current-group()">
-									<xsl:call-template name="daogrp_content"/>
-								</xsl:for-each>
-							</fo:block>
-						</xsl:for-each-group>
-						
 						<xsl:for-each-group select="ead:did/ead:origination" 
 							group-by="local:tagName(.)">
 							<xsl:call-template name="details_list">
@@ -1333,14 +1431,9 @@ elements, change the sequence of the apply-templates statements.-->
 						
 						<!-- 'return to tc' if end of top c, level series or subgrp-->
 						<xsl:if test="self::ead:c[parent::ead:dsc]">
-							<fo:block font-style="italic" font-size="8pt" 
-								text-align="right" space-before="2mm"
-								keep-with-previous.within-page="always">
+							<xsl:call-template name="return-toc"/>
 								
-								<fo:basic-link internal-destination="toc">
-									<xsl:text>Return to Table of Contents</xsl:text>
-								</fo:basic-link>
-							</fo:block>
+							
 						</xsl:if>
 						
 					</fo:block>
@@ -1449,18 +1542,6 @@ elements, change the sequence of the apply-templates statements.-->
 											</fo:basic-link>
 										</fo:inline>
 									</xsl:when>
-									<!-- oh geez -->
-									<xsl:when
-										test="
-										ead:did/ead:daogrp[normalize-space(translate(ead:daodesc/ead:p, '.,:;[]', ' ')) = normalize-space(translate($title, '.,:;[]', ' '))]
-										or ead:did/ead:daogrp[normalize-space(translate(ead:daodesc/ead:p, '.,:;[]', ' ')) = normalize-space(translate($title-and-date, '.,:;[]', ' '))]
-										">
-										<fo:inline xsl:use-attribute-sets="link">
-											<fo:basic-link external-destination="url('{ead:did/ead:daogrp[1]/ead:daoloc[@xlink:role eq 'web-resource-link'][1]/@xlink:href}')">
-												<xsl:value-of select="$title-and-date"/>
-											</fo:basic-link>
-										</fo:inline>
-									</xsl:when>
 									<xsl:otherwise>
 										<xsl:value-of select="$title-and-date"/>
 									</xsl:otherwise>
@@ -1491,11 +1572,15 @@ elements, change the sequence of the apply-templates statements.-->
 											select="
 												ead:did/ead:dao[not(@*:role = 'Representative-Image')]
 												| ead:dao[not(@*:role = 'Representative-Image')]"
-											group-by="@*:role">
+											group-by="string(@*:role)">
+											<!-- NCK: need group-by to include a group for null 'role'. 
+												The simplest solution is to use string() in the group-by attribute,
+												otherwise when dao does not have @role would have no grouping key 
+												 -->
 											<fo:block>
 												<xsl:attribute name="keep-with-next.within-page">always</xsl:attribute>
 												<xsl:for-each select="current-group()">
-													<xsl:call-template name="digital_content"/>
+												<xsl:call-template name="digital_content"/>
 												</xsl:for-each>
 											</fo:block>
 										</xsl:for-each-group>
@@ -1505,10 +1590,8 @@ elements, change the sequence of the apply-templates statements.-->
 										<!-- single dao -->
 										<xsl:for-each select="ead:did/ead:dao | ead:dao">
 											<fo:block xsl:use-attribute-sets="link">
-												<fo:basic-link
-												external-destination="url('{@*:href}')">
-												<xsl:if
-												test="
+												<fo:basic-link external-destination="url('{@*:href}')">
+												<xsl:if test="
 															not(normalize-space(translate(ead:daodesc/ead:p, '.,:;[]', ' ')) = normalize-space(translate($title, '.,:;[]', ' '))
 															or normalize-space(translate(ead:daodesc/ead:p, '.,:;[]', ' ')) = normalize-space(translate($title-and-date, '.,:;[]', ' ')))">
 												<xsl:call-template name="digital_content_type"/>
@@ -1530,42 +1613,6 @@ elements, change the sequence of the apply-templates statements.-->
 												<xsl:when test="ead:did/ead:dao[normalize-space(translate(ead:daodesc/ead:p,'.,:;[]',' ')) = normalize-space(translate($title-and-date,'.,:;[]',' '))]"/>
 												-->
 								<!-- single dao, not matches unittitle -->
-							</xsl:if>
-							
-							<!-- oh, geez -->
-							<xsl:if test="ead:did/ead:daogrp">
-								<!-- there's a better way to do this, but following the previous patterns for now-->
-								<xsl:choose>
-									<xsl:when test="ead:did/ead:daogrp[2]">
-										<xsl:for-each-group
-											select="ead:did/ead:daogrp" group-by="local-name()">
-											<fo:block>
-												<xsl:attribute name="keep-with-next.within-page">always</xsl:attribute>
-												<xsl:for-each select="current-group()">
-													<xsl:call-template name="daogrp_content"/>
-												</xsl:for-each>
-											</fo:block>
-										</xsl:for-each-group>
-									</xsl:when>
-									<!-- single daogrp -->
-									<xsl:otherwise>
-										<xsl:for-each select="ead:did/ead:daogrp">
-											<fo:block xsl:use-attribute-sets="link">
-												<fo:basic-link
-													external-destination="url('{ead:daoloc[@xlink:role eq 'web-resource-link']/@xlink:href}')">
-													<xsl:if
-														test="
-														not(normalize-space(translate(ead:daodesc/ead:p, '.,:;[]', ' ')) = normalize-space(translate($title, '.,:;[]', ' '))
-														or normalize-space(translate(ead:daodesc/ead:p, '.,:;[]', ' ')) = normalize-space(translate($title-and-date, '.,:;[]', ' ')))">
-														<xsl:text>Digital Content: </xsl:text>
-														<xsl:value-of
-															select="ead:daodesc/ead:p/normalize-space()"/>
-													</xsl:if>
-												</fo:basic-link>
-											</fo:block>
-										</xsl:for-each>
-									</xsl:otherwise>
-								</xsl:choose>
 							</xsl:if>
 
 							<xsl:for-each select="ead:did/ead:abstract">
@@ -1860,36 +1907,6 @@ elements, change the sequence of the apply-templates statements.-->
 		</xsl:choose>
 	</xsl:template>
 	
-	<xsl:template name="daogrp_content">		
-		<fo:block font-size="inherit" xsl:use-attribute-sets="link">
-			<fo:basic-link external-destination="url('{ead:daoloc[@xlink:role eq 'web-resource-link']/@xlink:href}')">
-				<!-- follow type with the caption, provided not just repeating the title or title-date-->
-				<xsl:variable name="dates">
-					<xsl:value-of select="ancestor::ead:c[1]/ead:did/ead:unitdate" separator=", "/>
-				</xsl:variable>				
-				<xsl:variable name="caption-clean">
-					<xsl:value-of select="normalize-space(translate(ead:daodesc/ead:p,'.,:;[]',' '))"/>
-				</xsl:variable>
-				<xsl:variable name="title-clean">
-					<xsl:value-of select="normalize-space(translate(preceding-sibling::ead:unittitle,'.,:;[]',' '))"/>
-				</xsl:variable>
-				<xsl:variable name="dates-clean">
-					<xsl:value-of select="normalize-space(translate($dates,'.,:;[]',' '))"/>
-				</xsl:variable>
-				
-				<xsl:choose>
-					<xsl:when test="$caption-clean = $title-clean"/>
-					<xsl:when test="$caption-clean = concat($title-clean,' ',$dates-clean)"/>
-					
-					<xsl:otherwise>
-						<xsl:text>Digital Content: </xsl:text>
-						<xsl:value-of select="ead:daodesc/ead:p/normalize-space()"/>
-					</xsl:otherwise>
-				</xsl:choose>
-			</fo:basic-link>
-		</fo:block>
-	</xsl:template>
-	
 	<xsl:template mode="step2_pdf" match="ead:daodesc"/>
 	
 	<xsl:template mode="step2_pdf" match="ead:ptr">
@@ -1903,10 +1920,10 @@ elements, change the sequence of the apply-templates statements.-->
 					</fo:basic-link>
 				</fo:inline>
 			</xsl:when>
-			<xsl:when test="@xlink:href">
+			<xsl:when test="@*:href">
 				<fo:inline xsl:use-attribute-sets="link">
-					<fo:basic-link internal-destination="{@xlink:href}">
-						<xsl:value-of select="@xlink:href"/>
+					<fo:basic-link internal-destination="{@*:href}">
+						<xsl:value-of select="@*:href"/>
 					</fo:basic-link>
 				</fo:inline>
 			</xsl:when>
@@ -1926,16 +1943,16 @@ elements, change the sequence of the apply-templates statements.-->
 					</fo:basic-link>
 				</fo:inline>
 			</xsl:when>
-			<xsl:when test="@xlink:href and starts-with(@xlink:href , 'http')">
+			<xsl:when test="@*:href and starts-with(@*:href , 'http')">
 				<fo:inline xsl:use-attribute-sets="link">
-					<fo:basic-link external-destination="{@xlink:href}">
+					<fo:basic-link external-destination="{@*:href}">
 						<xsl:apply-templates mode="step2_pdf"/>
 					</fo:basic-link>
 				</fo:inline>
 			</xsl:when>
-			<xsl:when test="@xlink:href">
+			<xsl:when test="@*:href">
 				<fo:inline xsl:use-attribute-sets="link">
-					<fo:basic-link internal-destination="{@xlink:href}">
+					<fo:basic-link internal-destination="{@*:href}">
 						<xsl:apply-templates mode="step2_pdf"/>
 					</fo:basic-link>
 				</fo:inline>
@@ -2130,43 +2147,117 @@ elements, change the sequence of the apply-templates statements.-->
 	<xsl:attribute-set name="paragraph">
 		<xsl:attribute name="space-after">5pt</xsl:attribute>
 	</xsl:attribute-set>
-	
-	<xsl:attribute-set name="h1">
-		<xsl:attribute name="font-size">20pt</xsl:attribute>
-		<xsl:attribute name="space-before">19pt</xsl:attribute>
-		<xsl:attribute name="space-after">10pt</xsl:attribute>
-		<xsl:attribute name="keep-with-next.within-page">always</xsl:attribute>
-	</xsl:attribute-set>
-	<xsl:attribute-set name="h2">
-		<xsl:attribute name="font-size">16pt</xsl:attribute>
-		<xsl:attribute name="space-before">19pt</xsl:attribute>
-		<xsl:attribute name="space-after">5pt</xsl:attribute>
-		<xsl:attribute name="keep-with-next.within-page">always</xsl:attribute>
-	</xsl:attribute-set>
-	<xsl:attribute-set name="h3">
-		<xsl:attribute name="font-size">13pt</xsl:attribute>
-		<xsl:attribute name="space-before">14pt</xsl:attribute>
-		<xsl:attribute name="padding-top">8pt</xsl:attribute>
-		<xsl:attribute name="padding-bottom">8pt</xsl:attribute>
-		<xsl:attribute name="space-after">5pt</xsl:attribute>
-		<xsl:attribute name="keep-with-next.within-page">always</xsl:attribute>
-	</xsl:attribute-set>
-	<xsl:attribute-set name="h4">
-		<xsl:attribute name="font-size">12pt</xsl:attribute>
-		<xsl:attribute name="space-before">5pt</xsl:attribute>
-		<xsl:attribute name="space-after">5pt</xsl:attribute>
-		<xsl:attribute name="keep-with-next.within-page">always</xsl:attribute>
-	</xsl:attribute-set>
-	<xsl:attribute-set name="h5">
-		<xsl:attribute name="font-size">10pt</xsl:attribute>
-		<xsl:attribute name="space-before">10pt</xsl:attribute>
-		<xsl:attribute name="space-after">5pt</xsl:attribute>
-		<xsl:attribute name="keep-with-next.within-page">always</xsl:attribute>
-	</xsl:attribute-set>
 	<xsl:attribute-set name="link">
 		<!--<xsl:attribute name="text-decoration">underline</xsl:attribute>-->
 		<xsl:attribute name="color">#4a77b4</xsl:attribute> <!-- Or, blue -->
 	</xsl:attribute-set>
+
+	<!-- The following attribute sets are reusable styles used throughout the stylesheet. -->
+	<!-- Headings -->
+	<xsl:attribute-set name="h1">
+		<xsl:attribute name="font-size">20pt</xsl:attribute>
+		<xsl:attribute name="margin-top">16pt</xsl:attribute>
+		<xsl:attribute name="margin-bottom">8pt</xsl:attribute>
+		<xsl:attribute name="space-before">19pt</xsl:attribute>
+		<xsl:attribute name="space-after">10pt</xsl:attribute>
+		
+	</xsl:attribute-set>
+	<xsl:attribute-set name="h2">
+		<xsl:attribute name="font-size">16pt</xsl:attribute>
+		<!--<xsl:attribute name="border-top">4pt solid #333</xsl:attribute>-->
+		<!--<xsl:attribute name="border-bottom">1pt dotted #333</xsl:attribute>-->
+		<xsl:attribute name="margin-bottom">12pt</xsl:attribute>
+		<xsl:attribute name="margin-top">4pt</xsl:attribute>
+		<xsl:attribute name="padding-top">8pt</xsl:attribute>
+		<xsl:attribute name="padding-bottom">8pt</xsl:attribute>
+		<xsl:attribute name="keep-with-next.within-page">always</xsl:attribute>
+		
+		<xsl:attribute name="space-before">19pt</xsl:attribute>
+		<xsl:attribute name="space-after">5pt</xsl:attribute>
+	</xsl:attribute-set>
+	<xsl:attribute-set name="h3">
+		<xsl:attribute name="font-size">14pt</xsl:attribute>
+		<xsl:attribute name="margin-bottom">4pt</xsl:attribute>
+<!--		<xsl:attribute name="padding-bottom">0</xsl:attribute>-->
+		<xsl:attribute name="keep-with-next.within-page">always</xsl:attribute>
+		
+		<xsl:attribute name="space-before">14pt</xsl:attribute>
+		<xsl:attribute name="padding-top">8pt</xsl:attribute>
+		<xsl:attribute name="padding-bottom">8pt</xsl:attribute>
+		<xsl:attribute name="space-after">5pt</xsl:attribute>
+		
+		<!--<xsl:attribute name="font-size">13pt</xsl:attribute>
+		<xsl:attribute name="space-before">14pt</xsl:attribute>
+		<xsl:attribute name="padding-top">8pt</xsl:attribute>
+		<xsl:attribute name="padding-bottom">8pt</xsl:attribute>
+		<xsl:attribute name="space-after">5pt</xsl:attribute>
+		<xsl:attribute name="keep-with-next.within-page">always</xsl:attribute>-->
+	</xsl:attribute-set>
+	<xsl:attribute-set name="h4">
+		<xsl:attribute name="font-size">12pt</xsl:attribute>
+		<xsl:attribute name="margin-bottom">4pt</xsl:attribute>
+		<xsl:attribute name="padding-bottom">0</xsl:attribute>
+		<xsl:attribute name="keep-with-next.within-page">always</xsl:attribute>
+		
+		<xsl:attribute name="space-before">5pt</xsl:attribute>
+		<xsl:attribute name="space-after">5pt</xsl:attribute>
+		
+		<!--
+		<xsl:attribute-set name="h4">
+			<xsl:attribute name="font-size">12pt</xsl:attribute>
+			<xsl:attribute name="space-before">5pt</xsl:attribute>
+			<xsl:attribute name="space-after">5pt</xsl:attribute>
+			<xsl:attribute name="keep-with-next.within-page">always</xsl:attribute>
+		</xsl:attribute-set>-->
+	</xsl:attribute-set>
+	<xsl:attribute-set name="h5">
+		<xsl:attribute name="font-size">10pt</xsl:attribute>
+		<xsl:attribute name="margin-bottom">4pt</xsl:attribute>
+		<xsl:attribute name="padding-bottom">0</xsl:attribute>
+		<xsl:attribute name="keep-with-next.within-page">always</xsl:attribute>
+		
+		<xsl:attribute name="space-before">10pt</xsl:attribute>
+		<xsl:attribute name="space-after">5pt</xsl:attribute>
+	</xsl:attribute-set>
+	
+	<!-- Headings with id attribute -->
+	<xsl:attribute-set name="h1ID" use-attribute-sets="h1">
+		<xsl:attribute name="id"><xsl:value-of select="local:buildID(.)"/></xsl:attribute>
+	</xsl:attribute-set>
+	<xsl:attribute-set name="h2ID" use-attribute-sets="h2">
+		<xsl:attribute name="id"><xsl:value-of select="local:buildID(.)"/></xsl:attribute>
+	</xsl:attribute-set>
+	<xsl:attribute-set name="h3ID" use-attribute-sets="h3">
+		<xsl:attribute name="id"><xsl:value-of select="local:buildID(.)"/></xsl:attribute>
+	</xsl:attribute-set>
+	<xsl:attribute-set name="h4ID" use-attribute-sets="h4">
+		<xsl:attribute name="id"><xsl:value-of select="local:buildID(.)"/></xsl:attribute>
+	</xsl:attribute-set>
+	
+	<!-- Linking attributes styles -->
+	<xsl:attribute-set name="ref">
+		<xsl:attribute name="color">#4a77b4</xsl:attribute>
+		<!--<xsl:attribute name="text-decoration">underline</xsl:attribute>-->
+	</xsl:attribute-set>
+	
+	<!-- Standard margin and padding for most fo:block elements, including paragraphs -->
+	<xsl:attribute-set name="smp">
+		<xsl:attribute name="margin">4pt</xsl:attribute>
+		<xsl:attribute name="padding">4pt</xsl:attribute>
+	</xsl:attribute-set>
+	
+	<!-- Standard margin and padding for elements with in the dsc table -->
+	<xsl:attribute-set name="smpDsc">
+		<xsl:attribute name="margin">2pt</xsl:attribute>
+		<xsl:attribute name="padding">2pt</xsl:attribute>
+	</xsl:attribute-set>
+	
+	<!-- Styles for main sections -->
+	<xsl:attribute-set name="section">
+		<xsl:attribute name="margin-top">4pt</xsl:attribute>
+		<xsl:attribute name="padding">4pt</xsl:attribute>
+	</xsl:attribute-set>
+	
 	<!-- Table attributes for tables with borders -->
 	<xsl:attribute-set name="tableBorder">
 		<xsl:attribute name="table-layout">fixed</xsl:attribute>
@@ -2186,6 +2277,9 @@ elements, change the sequence of the apply-templates statements.-->
 		<xsl:attribute name="border">.5pt solid #dfdfdf</xsl:attribute>
 		<xsl:attribute name="border-collapse">separate</xsl:attribute>
 	</xsl:attribute-set>
+	
+
+
 
 	<!-- MDC: previously, i had this on the entire table row (using "keep-together.within-column"),
 		but that doesn't work for finding aids that have file/item levels of description 
@@ -2581,7 +2675,7 @@ elements, change the sequence of the apply-templates statements.-->
 			<xsl:when test="$elementNode/parent::ead:origination">Creator</xsl:when>
 			
 			<!-- other & note headers - Use these preferred label/head terms  -->
-			<xsl:when test="$tag = 'unitid' and matches(lower-case($elementNode/@type),'ark')">Record Link</xsl:when>
+			<!--<xsl:when test="$tag = 'unitid' and matches(lower-case($elementNode/@type),'ark')">Record Link</xsl:when>-->
 			
 			<xsl:when test="$tag = 'bioghist' 
 				and matches($elementNode/ead:head,'^(Biographical/Historical note| Biographical/Historical)$')">Biographical Note</xsl:when>
@@ -2635,7 +2729,6 @@ elements, change the sequence of the apply-templates statements.-->
 			<xsl:when test="$tag = 'dao' and matches(lower-case($elementNode/@role),'audio')">Audio</xsl:when>
 			<xsl:when test="$tag = 'dao' and matches(lower-case($elementNode/@role),'video')">Video</xsl:when>
 			<xsl:when test="$tag = 'dao' and matches(lower-case($elementNode/@role),'text')">Text</xsl:when>-->
-			<!-- do i need to add daogrp here. what is all this 'tag' business? -->
 			<xsl:when test="$tag = 'dao'">Digital Content</xsl:when>
 			
 			
@@ -2678,6 +2771,17 @@ elements, change the sequence of the apply-templates statements.-->
 	</xsl:function>
 	
 
-
+	<!-- A local function to check for element ids and generate an id if no id exists -->
+	<xsl:function name="local:buildID">
+		<xsl:param name="element"/>
+		<xsl:choose>
+			<xsl:when test="$element/@id">
+				<xsl:value-of select="$element/@id"/>
+			</xsl:when>
+			<xsl:otherwise>
+				<xsl:value-of select="generate-id($element)"/>
+			</xsl:otherwise>
+		</xsl:choose>
+	</xsl:function>
 
 </xsl:stylesheet>
