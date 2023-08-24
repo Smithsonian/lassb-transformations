@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform"
     xmlns:xs="http://www.w3.org/2001/XMLSchema"
-    xmlns:ns2="http://www.w3.org/1999/xlink" xmlns:ead="urn:isbn:1-931666-22-9"
-    xmlns:sova="http://www.myNameSpace.com/myfunctions" exclude-result-prefixes="#all" version="2.0">
+    xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:ead="urn:isbn:1-931666-22-9"
+    xmlns:sova="http://www.myNameSpace.com/myfunctions" exclude-result-prefixes="#all" version="3.0">
 
     <xsl:strip-space elements="*"/>
     <xsl:output indent="yes" encoding="UTF-8"/>
@@ -39,6 +39,7 @@
             * Updated on: Nov. 2021, to add ARK
             * Updated on: May 9, 2022, allow all dao (not just first 8)
             * Updated on: 2023-03-13, allow nested controlaccess headings that group names, just like the process already permitted for subjects, etc.
+            * Updated on: 2023-07-12, patch for MADS thumbnails. Once we fully switch to GitHub, let's stop adding these update comments.
     -->
     
     <xsl:template match="/">          
@@ -312,11 +313,13 @@
         <digital_assets_available>
             <xsl:choose>
                 <xsl:when test=".//ead:dao[not(lower-case(@*:role) = 'representative-image')]">true</xsl:when>
+                <xsl:when test=".//ead:daogrp/ead:daoloc[@xlink:role = 'web-resource-link']">true</xsl:when>
                 <xsl:otherwise>false</xsl:otherwise>
             </xsl:choose>
         </digital_assets_available>
         
-        <xsl:if test="self::ead:archdesc or ead:dao or ead:did/ead:dao">
+        <!-- at this point, should we just re-write this?  anyhow, for ASpace, at least, the dao and daogrp will always be within the did -->
+        <xsl:if test="self::ead:archdesc or ead:dao or ead:did/ead:dao or ead:did/ead:daogrp">
 
             <online_media>
                 <!-- not sure what the media count is used for, but keeping these as-is, for now
@@ -324,12 +327,13 @@
                     * +1 for the FA record link, when at top level only
                     * +1 for representative-image, when inherited from other level -->
                 <mediaCount>
-                    <xsl:value-of select="count(ead:dao) + count(ead:did/ead:dao)
+                    <xsl:value-of select="count(ead:dao) + count(ead:did/ead:dao)  + count(ead:did/ead:daogrp)
                         + count(self::ead:archdesc) 
                         + count(self::ead:archdesc[not(ead:dao)]/descendant::ead:dao[contains(lower-case(@*:role),'image')][1])"/>
                 </mediaCount>
 
                 <!-- build rep image: only for collection level ; prev: did this for all current level -->
+                <!-- will continue to NOT create a representative image for a daogrp. we will udpate this process once we switch to EAD4 or RiC, right? -->
                 <xsl:if test="self::ead:archdesc[not(ead:dao)][not(ead:did/ead:dao)]/descendant::ead:dao[contains(lower-case(@*:role),'image')][1]">
                     <xsl:for-each select="descendant::ead:dao[contains(lower-case(@*:role),'image')][1]">
                         <xsl:call-template name="media">
@@ -343,6 +347,12 @@
                 <xsl:for-each select="ead:dao | ead:did/ead:dao">
                     <xsl:call-template name="media"/>
                 </xsl:for-each>
+                
+                <xsl:for-each select="ead:did/ead:daogrp">
+                    <xsl:call-template name="daogrp-media"/>
+                </xsl:for-each>
+                
+                
 
                 <!-- prior to 9 May 2022, we used to limit to first 8, and if more than 8, link to SOVA -->
                 <!--<xsl:if test="ead:dao[position() &gt; 8]">
@@ -515,39 +525,45 @@
                 * EDAN loader will attempt update thumbnail for edan slideshows, such as eadrefid or damspath. 
                 * SelectedImages.gif is a fallback, should a thumb not be available.
                 * Typically, thumbnail has been first image from the slideshow (sort=p.damsmdm.order_number asc, url asc) -->
-            <xsl:choose>
-                <xsl:when test="matches(lower-case(@*:href), 'slideshow' ) and 
-                    (matches(lower-case(@*:href), 'edan.si.edu') 
-                     or matches(lower-case(@*:href),'collections.si.edu/search/slideshow_embedded'))">
-                    <thumbnail>
+            
+            <!-- Updates for MADS, plus a tiny refactor -->
+            <xsl:variable name="normalized-href" select="normalize-space(lower-case(@*:href))"/>
+            <xsl:variable name="thumbnail-uri">
+                <xsl:choose>
+                    <!-- new patch, for the MADS convention of using '/poster' URLs for thumbnails-->
+                    <xsl:when test="matches($normalized-href, 'mads.si.edu|mads-internal.si.edu')">
+                        <xsl:value-of select="replace(@*:href, '/mads/view/', '/mads/id/') || '/poster'"/>
+                    </xsl:when>
+                    <!-- revisit this, once a review of the URLs is done.  it's not immediately clear why this test is written this way, or why it would come first. can we assume that each would also have xlink:role='image'?  -->
+                    <xsl:when test="matches($normalized-href, 'slideshow') and (matches($normalized-href, 'edan.si.edu')  or matches($normalized-href,'collections.si.edu/search/slideshow_embedded'))
+                        or matches(@*:role, 'image', 'i')">
                         <xsl:text>https://sirismm.si.edu/siris/SelectedImages.gif</xsl:text>
-                    </thumbnail>
-                </xsl:when>
-                
-                <xsl:otherwise>
-                    <thumbnail>
-                        <xsl:choose>
-                           <xsl:when test="matches(@*:href,'mads.si.edu')">
-                                <xsl:variable name="mads_uri" select="normalize-space(substring-after(@*:href,'name='))"/>
-                                <xsl:variable name="mads_path" select="tokenize($mads_uri,'/')[last()]"/>
-                                <xsl:variable name="mads_filename" select="substring-after(replace($mads_path,'/',''),'-')"/>                     
-                                <xsl:value-of select="concat($mads_uri,'/',$mads_path,'/',$mads_filename,'.jpg')"/>
-                            </xsl:when>
-                            
-                            <xsl:when test="matches(@*:href,'ids.si.edu')"><xsl:value-of select="@*:href"/></xsl:when>
-                            <xsl:when test="matches(@*:href,'.jpg')"><xsl:value-of select="@*:href"/></xsl:when>
-                            <xsl:when test="matches(@*:href,'.gif')"><xsl:value-of select="@*:href"/></xsl:when>
-                            <xsl:when test="matches(lower-case(@*:role),'image')"><xsl:text>https://sirismm.si.edu/siris/SelectedImages.gif</xsl:text></xsl:when>
-                            <xsl:when test="matches(lower-case(@*:role),'audio')"><xsl:text>https://sirismm.si.edu/siris/sound.gif</xsl:text></xsl:when>
-                            <xsl:when test="matches(lower-case(@*:role),'video')"><xsl:text>https://sirismm.si.edu/siris/video.gif</xsl:text></xsl:when>
-                            <xsl:when test="matches(lower-case(@*:role),'georeference')"><xsl:text>https://sirismm.si.edu/siris/map.gif</xsl:text></xsl:when>
-                            <xsl:otherwise>
-                                <xsl:text>https://sirismm.si.edu/siris/electronicresource.gif</xsl:text>
-                            </xsl:otherwise>
-                        </xsl:choose>
-                    </thumbnail>
-                </xsl:otherwise>
-            </xsl:choose>
+                    </xsl:when>
+                    <!-- combinging a few when statements into one... also adding the option that the href could end in .jpeg, just in case -->
+                    <xsl:when test="matches($normalized-href, 'ids.si.edu|.jp(e?)g$|.gif$')">
+                        <xsl:value-of select="@*:href"/>
+                    </xsl:when>
+                    <!-- going with a case-insenstive match rather than the function... but should test and see if either approach is more performant -->
+                    <xsl:when test="matches(@*:role, 'audio', 'i')">
+                        <xsl:text>https://sirismm.si.edu/siris/sound.gif</xsl:text>
+                    </xsl:when>
+                    <xsl:when test="matches(@*:role, 'video', 'i')">
+                        <xsl:text>https://sirismm.si.edu/siris/video.gif</xsl:text>
+                    </xsl:when>
+                    <xsl:when test="matches(@*:role, 'georeference', 'i')">
+                        <xsl:text>https://sirismm.si.edu/siris/map.gif</xsl:text>
+                    </xsl:when>
+                    <!-- if we can upgrade Saxon and add http://expath.org/spec/file, then we should remove this otherwise statement and only add this value if the file:exists($thumbnail-uri) equals false()-->
+                    <xsl:otherwise>
+                        <xsl:text>https://sirismm.si.edu/siris/electronicresource.gif</xsl:text>
+                    </xsl:otherwise>
+                </xsl:choose>
+            </xsl:variable>
+            <!-- here's where we add the value, with a final backup option (not checked right now, but assumed to be online) -->
+            <thumbnail>
+                <xsl:value-of select="$thumbnail-uri"/>
+            </thumbnail>
+
             
             <caption>
                 <xsl:choose>
@@ -572,7 +588,30 @@
         </media>
     </xsl:template>
     
-    
+    <!-- yes, we need to start this from scratch. but for now, here's how we'll handle ASpace digital objects with more than one file URI, which result in daogrp elements when serilaized to EAD2002 -->
+    <xsl:template name="daogrp-media">
+        <!-- might need to update ASpace to export the DAO type, and start using that field, if needed -->
+        <xsl:variable name="typeAndIndexedType" select="'Electronic resource'" as="xs:string"/>
+        <media>            
+            <type>
+                <xsl:value-of select="$typeAndIndexedType"/>
+            </type>
+            <indexedType>
+                <xsl:value-of select="$typeAndIndexedType"/>
+            </indexedType>
+            <!-- being explicit in the system of record sure has its benefits -->
+            <thumbnail>
+                <xsl:value-of select="if (ead:daoloc[@xlink:role eq 'image-thumbnail']) then ead:daoloc[@xlink:role eq 'image-thumbnail']/@xlink:href else 'https://sirismm.si.edu/siris/electronicresource.gif'"/>
+            </thumbnail>
+           <caption>
+                <xsl:value-of select="ead:daodesc"/>
+            </caption>
+            <content>
+                <xsl:value-of select="ead:daoloc[@xlink:role eq 'web-resource-link']/@xlink:href"/>
+            </content>
+        </media>
+    </xsl:template>
+      
     <!-- BEGIN DESCRIPTIVE DETAILS, NOTES, ACCESS TERMS etc -->
     <!-- Descriptive details: include all freetext fields (notes, access terms, setNames)-->
     <xsl:template name="freetext">
