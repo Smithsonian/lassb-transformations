@@ -147,6 +147,13 @@
      until / unless aspace export can provide sort ordering. 
      Sorting for DAOs now removed, since sorting can be managed by ArchivesSpace
  -->
+    <!-- except for the new AAA daogrp link pairs.  ideally these should be sorted in ASpace, but since right now they are not, we can sort by URL here before finalizing the EAD output -->
+    <!--
+        xlink:href web-resource-link
+        tokenize(., '-')[last()]
+        cast as int
+        sort
+    -->
 
 
 <!-- STEP 2:  TEMPORARY fixes (until we have time to adjust downstream EDAN, CSC, SOVA)-->
