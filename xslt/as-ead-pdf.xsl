@@ -9,7 +9,7 @@
         *                                                                 *
         * VERSION:          3.3.1. Tested for ASpace Version 3.3.1, arks  *
         *                                                                 *
-        * DATE:             2023-08-02                                    *
+        * DATE:             2023-08-11                                    *
         *                                                                 *
         * ABOUT:            This file has been created for use with       *
         *                   EAD xml files exported from the               *
@@ -769,10 +769,12 @@
 						<xsl:call-template name="digital_content"/>
 					</xsl:if>
 					
-					<!-- i'm not accustomed to this approach yet, but mimicing it for now -->
+					<!-- i'm not accustomed to this approach yet, but mimicking it for now -->
+					<!-- removed this bit, since we are not going to permit daogrp link pairs at the collection level.
 					<xsl:if test="matches(current-grouping-key(),'daogrp')">
 						<xsl:call-template name="daogrp_content"/>
 					</xsl:if>
+					-->
 					
 					<xsl:if test="matches(name(),'container')">
 						<xsl:call-template name="container_details"/>
@@ -1538,7 +1540,7 @@
 
 								<!-- <xsl:call-template name="combine-that-title-and-date"/> -->
 								<xsl:choose>
-									<xsl:when test="ead:did/ead:dao[2] or ead:dao[2]">
+									<xsl:when test="ead:did/ead:dao[2] or ead:dao[2] or ead:did/ead:daogrp[2]">
 										<xsl:value-of select="$title-and-date"/>
 									</xsl:when>
 									<xsl:when
@@ -1972,6 +1974,8 @@
 		<fo:block font-size="inherit" xsl:use-attribute-sets="link">
 			<fo:basic-link external-destination="url('{ead:daoloc[@xlink:role eq 'web-resource-link']/@xlink:href}')">
 				<!-- follow type with the caption, provided not just repeating the title or title-date-->
+				<!-- will need to udpate EAD export process to get DAO type... for now, just call these daogrp liink pairs "Digital Content"-->
+				<xsl:text>Digital Content</xsl:text>
 				<xsl:variable name="dates">
 					<xsl:value-of select="ancestor::ead:c[1]/ead:did/ead:unitdate" separator=", "/>
 				</xsl:variable>				
@@ -1990,7 +1994,7 @@
 					<xsl:when test="$caption-clean = concat($title-clean,' ',$dates-clean)"/>
 					
 					<xsl:otherwise>
-						<xsl:text>Digital Content: </xsl:text>
+						<xsl:text>: </xsl:text>
 						<xsl:value-of select="ead:daodesc/ead:p/normalize-space()"/>
 					</xsl:otherwise>
 				</xsl:choose>
