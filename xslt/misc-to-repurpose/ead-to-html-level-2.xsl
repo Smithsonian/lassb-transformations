@@ -61,9 +61,9 @@
                     <xsl:attribute name="id">
                         <xsl:value-of select="@id"/>
                     </xsl:attribute>
-                    <xsl:if test="ead:dao | ead:did/ead:dao">            
+                    <xsl:if test="ead:dao | ead:did/ead:dao | ead:did/ead:daogrp">            
                         <xsl:attribute name="daoLink">
-                            <xsl:value-of select="ead:dao/@ns2:href | ead:did/ead:dao/@ns2:href"/>
+                            <xsl:value-of select="ead:dao/@ns2:href | ead:did/ead:dao/@ns2:href | ead:did/ead:daogrp/ead:daoloc[@ns2:role eq 'web-resource-link']/@ns2:href"/>
                         </xsl:attribute>
                     </xsl:if>  
                     <itemtitle>
@@ -95,9 +95,9 @@
                     <xsl:attribute name="id">
                         <xsl:value-of select="@id"/>
                     </xsl:attribute>
-                    <xsl:if test="ead:dao | ead:did/ead:dao">            
+                    <xsl:if test="ead:dao | ead:did/ead:dao | ead:did/ead:daogrp">            
                         <xsl:attribute name="daoLink">
-                            <xsl:value-of select="ead:dao/@ns2:href | ead:did/ead:dao/@ns2:href"/>
+                            <xsl:value-of select="ead:dao/@ns2:href | ead:did/ead:dao/@ns2:href | ead:did/ead:daogrp/ead:daoloc[@ns2:role eq 'web-resource-link']/@ns2:href"/>
                         </xsl:attribute>
                     </xsl:if>  
                     <xsl:attribute name="type">file</xsl:attribute>
