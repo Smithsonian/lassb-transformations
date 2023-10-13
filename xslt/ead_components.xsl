@@ -534,14 +534,14 @@
                     <xsl:when test="matches($normalized-href, 'mads.si.edu|mads-internal.si.edu')">
                         <xsl:value-of select="replace(@*:href, '/mads/view/', '/mads/id/') || '/poster'"/>
                     </xsl:when>
-                    <!-- revisit this, once a review of the URLs is done.  it's not immediately clear why this test is written this way, or why it would come first. can we assume that each would also have xlink:role='image'?  -->
+                    <!-- combining a few when statements into one... also adding the option that the href could end in .jpeg, just in case -->
+                    <xsl:when test="matches($normalized-href, 'ids.si.edu|.jp(e?)g$|.gif$')">
+                        <xsl:value-of select="@*:href"/>
+                    </xsl:when>
+                    <!-- revisit this, once a review of the URLs is done.  it's not immediately clear why this test is written this way, or why it would come first. -->
                     <xsl:when test="matches($normalized-href, 'slideshow') and (matches($normalized-href, 'edan.si.edu')  or matches($normalized-href,'collections.si.edu/search/slideshow_embedded'))
                         or matches(@*:role, 'image', 'i')">
                         <xsl:text>https://sirismm.si.edu/siris/SelectedImages.gif</xsl:text>
-                    </xsl:when>
-                    <!-- combinging a few when statements into one... also adding the option that the href could end in .jpeg, just in case -->
-                    <xsl:when test="matches($normalized-href, 'ids.si.edu|.jp(e?)g$|.gif$')">
-                        <xsl:value-of select="@*:href"/>
                     </xsl:when>
                     <!-- going with a case-insenstive match rather than the function... but should test and see if either approach is more performant -->
                     <xsl:when test="matches(@*:role, 'audio', 'i')">
