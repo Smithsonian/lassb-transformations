@@ -531,7 +531,8 @@
             <xsl:variable name="thumbnail-uri">
                 <xsl:choose>
                     <!-- new patch, for the MADS convention of using '/poster' URLs for thumbnails-->
-                    <xsl:when test="matches($normalized-href, 'mads.si.edu|mads-internal.si.edu')">
+                    <!-- Update:  only match the current-style MADS links, not the old-school ones... also, no need to keep "mads-internal" as part of the match-->
+                    <xsl:when test="matches($normalized-href, 'mads.si.edu/mads/view/')">
                         <xsl:value-of select="replace(@*:href, '/mads/view/', '/mads/id/') || '/poster'"/>
                     </xsl:when>
                     <!-- combining a few when statements into one... also adding the option that the href could end in .jpeg, just in case -->
