@@ -535,6 +535,13 @@
                     <xsl:when test="matches($normalized-href, 'mads.si.edu/mads/view/')">
                         <xsl:value-of select="replace(@*:href, '/mads/view/', '/mads/id/') || '/poster'"/>
                     </xsl:when>
+                    <!-- and, to continue supporitng the old-school MADS links until those are switched over -->
+                    <xsl:when test="matches($normalized-href, 'mads.si.edu/assets/player')">
+                        <xsl:variable name="old_mads_uri" select="normalize-space(substring-after(@*:href,'name='))"/>
+                        <xsl:variable name="old_mads_path" select="tokenize($old_mads_uri,'/')[last()]"/>
+                        <xsl:variable name="old_mads_filename" select="substring-after(replace($old_mads_path,'/',''),'-')"/>                     
+                        <xsl:value-of select="$old_mads_uri || '/' || $old_mads_path || '/' || $old_mads_filename || '.jpg'"/>
+                    </xsl:when>
                     <!-- combining a few when statements into one... also adding the option that the href could end in .jpeg, just in case -->
                     <xsl:when test="matches($normalized-href, 'ids.si.edu|.jp(e?)g$|.gif$')">
                         <xsl:value-of select="@*:href"/>
