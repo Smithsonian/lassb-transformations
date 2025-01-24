@@ -303,6 +303,8 @@
             </unittitle>
             
             <url>
+                <!-- with the next iteration, we need to paramertize this URL so that we can switch between environments.
+                    but, we can keep this as a PROD-only value for now, since that all it's been (mdc) -->
                 <xsl:text>https://sova.si.edu/</xsl:text>
                 <xsl:choose>
                     <xsl:when test="self::ead:archdesc">
@@ -505,6 +507,7 @@
                     
                     <xsl:when test="matches(lower-case(@*:role),'audio')">Sound recordings</xsl:when>
                     <xsl:when test="matches(lower-case(@*:role),'video')">Video recordings</xsl:when>
+                    <xsl:when test="matches(lower-case(@*:role),'pdf')">PDF</xsl:when>
                     
                     <!-- if all else fails, try by ext. type-->
                     <xsl:when test="matches($ext_type,'image')">Images</xsl:when>
@@ -516,6 +519,7 @@
             </type>
             <indexedType>
                 <xsl:choose>
+                    <!-- is this the only difference from "type"?  If so, why?  Also, what are the definitions of type and indexedType? -->
                     <xsl:when test="matches(lower-case(@*:href),'slideshow')">Images</xsl:when>
                     <!-- limit this to IDS , sirismm images -->
                     <xsl:when test="matches(lower-case(@*:href),'ids.si.edu')">Images</xsl:when>
@@ -524,6 +528,7 @@
                     
                     <xsl:when test="matches(lower-case(@*:role),'audio')">Sound recordings</xsl:when>
                     <xsl:when test="matches(lower-case(@*:role),'video')">Video recordings</xsl:when>
+                    <xsl:when test="matches(lower-case(@*:role),'pdf')">PDF</xsl:when>
                     
                     <!-- if all else fails, try by ext. type-->
                     <xsl:when test="matches($ext_type,'image')">Images</xsl:when>
@@ -556,6 +561,7 @@
                         <xsl:value-of select="$old_mads_uri || '/' || $old_mads_path || '/' || $old_mads_filename || '.jpg'"/>
                     </xsl:when>
                     <!-- combining a few when statements into one... also adding the option that the href could end in .jpeg, just in case -->
+                    <!-- why don't we use a IIIF thumbnail here???  instead, we're just grabbing the full size image for the URL, and then IDS and/or SOVA has to do the shrinkin' -->
                     <xsl:when test="matches($normalized-href, 'ids.si.edu|.jp(e?)g$|.gif$')">
                         <xsl:value-of select="@*:href"/>
                     </xsl:when>
