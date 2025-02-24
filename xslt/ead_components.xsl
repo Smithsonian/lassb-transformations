@@ -577,10 +577,6 @@
                     <xsl:when test="matches(@*:role, 'video', 'i')">
                         <xsl:text>https://sirismm.si.edu/siris/video.gif</xsl:text>
                     </xsl:when>
-                    <xsl:when test="matches(@*:role,'pdf', 'i')">
-                        <!-- as before, all such options should be configurable for PROD vs. TEST URLs, if we actually kept this approach, which we won't... but keeping hard coded for now,  to be consistent with past practice -->
-                        <xsl:text>https://sova.si.edu/img/svg/file-pdf-sovablue.svg</xsl:text>
-                    </xsl:when>
                     <xsl:when test="matches(@*:role, 'georeference', 'i')">
                         <xsl:text>https://sirismm.si.edu/siris/map.gif</xsl:text>
                     </xsl:when>
