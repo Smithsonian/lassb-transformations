@@ -40,6 +40,8 @@
             * Updated on: May 9, 2022, allow all dao (not just first 8)
             * Updated on: 2023-03-13, allow nested controlaccess headings that group names, just like the process already permitted for subjects, etc.
             * Updated on: 2023-07-12, patch for MADS thumbnails. Once we fully switch to GitHub, let's stop adding these update comments.
+            * Updated on: 2024-05-31, to match new URL structure in SOVA (lower-cased EADID values, plus shift from #-based references to path-based URLs)
+            * See Git Commits for further updates (plus, we'll eventually switch to an EAD to EDAN JSON transformation approach) *
     -->
     
     <xsl:template match="/">          
@@ -78,6 +80,14 @@
                     <xsl:value-of select="$eadid"/>
                 </xsl:when>
                 <xsl:otherwise>
+                    <!-- MDC:  this seems fragile to me.  
+                        Why would we ever need to strip the EADID value from the ID here if the EADID is never going to be supplied by ASpace, nor SIA's process?
+                        Further, if it were there (e.g. EADID_refID), couldn't that result in something like "eadid__refID" rather than "eadid_refID"?
+                        Keeping as is for now, as nothing should ever be replaced anyway, but this seems like an area that we can re-write at this point 
+                        That is: 
+                            $eadid || '_' || $id
+                        should suffice
+                    -->
                     <xsl:value-of select="concat($eadid,'_',replace(@id,$eadid,''))"/>
                 </xsl:otherwise>
             </xsl:choose>
@@ -85,6 +95,8 @@
         
         <xsl:variable name="guid_ark" 
             select="ead:did/ead:unitid[@*:type='ark'][1]/ead:extref/@*:href"/>
+        
+        <xsl:variable name="eadid_normalized" select="lower-case(normalize-space($eadid))" as="xs:string"/>
                 
         <xsl:variable name="record_link_url">
             <xsl:choose>
@@ -97,12 +109,12 @@
                         </xsl:when>
                         <!-- if no specific url, use SOVA with EADID-->
                         <xsl:otherwise>
-                            <xsl:value-of select="concat('https://sova.si.edu/record/',$eadid)"/>
+                            <xsl:value-of select="concat('https://sova.si.edu/record/',$eadid_normalized)"/>
                         </xsl:otherwise>
                     </xsl:choose>
                 </xsl:when>
                 
-                <!-- non-collection level: always sova/details + EADID + # + @id-->
+                <!-- non-collection level: always sova/record + EADID + / + @id-->
                 <xsl:otherwise>
                     <xsl:choose>
                         <!-- when there is an ARK -->
@@ -111,7 +123,7 @@
                         </xsl:when>
                         <!-- if no specific url, use SOVA with EADID-->
                         <xsl:otherwise>
-                            <xsl:value-of select="concat('https://sova.si.edu/details/',$eadid,'#',@id)"/>
+                            <xsl:value-of select="concat('https://sova.si.edu/record/',$eadid_normalized,'/',@id)"/>
                         </xsl:otherwise>
                     </xsl:choose>
                     </xsl:otherwise>
@@ -150,6 +162,7 @@
         </collection_id>
 
         <!-- aka the edan unit_code for CSC. cannot use simple substring because NMAH is not same-as ACAH -->
+        <!-- MDC:  this deserves more discussion. we should not conflate units with departments in EDAN -->
         <archival_repository>  
             <xsl:choose>
                 <xsl:when test="/ead:ead/ead:archdesc[1]/ead:did[1]/ead:unitid[@repositorycode = 'DSI-AI']">
@@ -290,6 +303,8 @@
             </unittitle>
             
             <url>
+                <!-- with the next iteration, we need to paramertize this URL so that we can switch between environments.
+                    but, we can keep this as a PROD-only value for now, since that all it's been (mdc) -->
                 <xsl:text>https://sova.si.edu/</xsl:text>
                 <xsl:choose>
                     <xsl:when test="self::ead:archdesc">
@@ -297,7 +312,7 @@
                     </xsl:when>
                     <xsl:otherwise>
                         <xsl:value-of
-                            select="concat('details/',$eadid,'#',replace(@id,$eadid,''))"/>
+                            select="concat('record/',$eadid,'/',replace(@id,$eadid,''))"/>
                         
                     </xsl:otherwise>
                 </xsl:choose>
@@ -492,6 +507,7 @@
                     
                     <xsl:when test="matches(lower-case(@*:role),'audio')">Sound recordings</xsl:when>
                     <xsl:when test="matches(lower-case(@*:role),'video')">Video recordings</xsl:when>
+                    <xsl:when test="matches(lower-case(@*:role),'pdf')">PDF</xsl:when>
                     
                     <!-- if all else fails, try by ext. type-->
                     <xsl:when test="matches($ext_type,'image')">Images</xsl:when>
@@ -503,6 +519,7 @@
             </type>
             <indexedType>
                 <xsl:choose>
+                    <!-- is this the only difference from "type"?  If so, why?  Also, what are the definitions of type and indexedType? -->
                     <xsl:when test="matches(lower-case(@*:href),'slideshow')">Images</xsl:when>
                     <!-- limit this to IDS , sirismm images -->
                     <xsl:when test="matches(lower-case(@*:href),'ids.si.edu')">Images</xsl:when>
@@ -511,6 +528,7 @@
                     
                     <xsl:when test="matches(lower-case(@*:role),'audio')">Sound recordings</xsl:when>
                     <xsl:when test="matches(lower-case(@*:role),'video')">Video recordings</xsl:when>
+                    <xsl:when test="matches(lower-case(@*:role),'pdf')">PDF</xsl:when>
                     
                     <!-- if all else fails, try by ext. type-->
                     <xsl:when test="matches($ext_type,'image')">Images</xsl:when>
@@ -543,6 +561,7 @@
                         <xsl:value-of select="$old_mads_uri || '/' || $old_mads_path || '/' || $old_mads_filename || '.jpg'"/>
                     </xsl:when>
                     <!-- combining a few when statements into one... also adding the option that the href could end in .jpeg, just in case -->
+                    <!-- why don't we use a IIIF thumbnail here???  instead, we're just grabbing the full size image for the URL, and then IDS and/or SOVA has to do the shrinkin' -->
                     <xsl:when test="matches($normalized-href, 'ids.si.edu|.jp(e?)g$|.gif$')">
                         <xsl:value-of select="@*:href"/>
                     </xsl:when>
