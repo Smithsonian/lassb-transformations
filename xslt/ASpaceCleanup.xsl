@@ -17,6 +17,7 @@
             Updated on: 2020-10-09, to adjust pluralization
             Updated on: 2021-11-12, to support ARKs in unitid.
             Updated on: 2023-07-05, to adjust plurlization + remove sorting of DAOs, since ASpace can handle that now.
+            Updated on: 2025-12-24, to normalize xlink:role attribute on DAOs, for new MADS links
     -->
     
     <!--
@@ -24,7 +25,7 @@
         *                                                                 *
         * VERSION:          Tested for ASpace Version 3.3.1               *
         *                                                                 *
-        * DATE:             2023-07-05                                    *
+        * DATE:             2025-12-24                                    *
         *                                                                 *
         * ABOUT:            This file has been created for use with       *
         *                   EAD xml files exported from the               *
@@ -596,5 +597,12 @@
             select="concat(upper-case(substring($arg,1,1)),
             substring($arg,2))"/>       
     </xsl:function>
+    
+    <!-- new, to address Issue 18: https://github.com/Smithsonian/lassb-transformations/issues/18 -->
+    <xsl:template match="ead:dao/@xlink:role[. eq 'application-pdf']">
+        <xsl:attribute name="role" namespace="http://www.w3.org/1999/xlink">
+            <xsl:value-of select="'pdf'"/>
+        </xsl:attribute>
+    </xsl:template>
     
 </xsl:stylesheet>
