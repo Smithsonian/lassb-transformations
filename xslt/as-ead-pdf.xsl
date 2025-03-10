@@ -278,6 +278,14 @@
 			<fo:block xsl:use-attribute-sets="h4">
 				<xsl:value-of select="/ead:ead/ead:eadheader/ead:filedesc/ead:publicationstmt//ead:date"/>
 			</fo:block>
+			
+			<xsl:if test="contains(ead:sponsor, 'Getty Foundation')">
+				<fo:block padding-top="14pt">
+					<fo:external-graphic src="url('Getty_Logo_Small_Blk_RGB.png')"
+						width="25%" content-height="25%" scaling="uniform" />					
+				</fo:block>
+			</xsl:if>
+			
 		</fo:block-container>
 	</xsl:template>
 	<xsl:template match="ead:publicationstmt" mode="coverPage">
