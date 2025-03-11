@@ -599,9 +599,9 @@
     </xsl:function>
     
     <!-- new, to address Issue 18: https://github.com/Smithsonian/lassb-transformations/issues/18 -->
-    <xsl:template match="ead:dao/@xlink:role[. eq 'application-pdf']">
+    <xsl:template match="ead:dao/@xlink:role[matches(., 'pdf', 'i')]">
         <xsl:attribute name="role" namespace="http://www.w3.org/1999/xlink">
-            <xsl:value-of select="'pdf'"/>
+            <xsl:value-of select="'application-pdf'"/>
         </xsl:attribute>
     </xsl:template>
     
