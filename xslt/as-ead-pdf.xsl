@@ -288,7 +288,7 @@
 						width="25%" content-height="25%" scaling="uniform" />					
 				</fo:block>
 			</xsl:if>
-			<xsl:if test="ead:sponsor[matches(normalize-space(), 'smithsonian american women’s history museum(.?)$', 'i')]">
+			<xsl:if test="ead:sponsor[matches(normalize-space(), 'smithsonian american women[''’]s history museum(.?)$', 'i')]">
 				<fo:block>
 					<fo:external-graphic src="url('logos/2x4_SAWHM_Lockup_Standard_Horizontal_RGB_Black.svg')"
 						width="200%" content-height="200%" scaling="uniform" />					
