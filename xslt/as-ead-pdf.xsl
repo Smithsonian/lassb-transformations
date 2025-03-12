@@ -281,7 +281,7 @@
 			
 			<xsl:if test="contains(ead:sponsor, 'Getty Foundation')">
 				<fo:block padding-top="14pt">
-					<fo:external-graphic src="url('Getty_Logo_Small_Blk_RGB.png')"
+					<fo:external-graphic src="url('logos/Getty_Logo_Small_Blk_RGB.png')"
 						width="25%" content-height="25%" scaling="uniform" />					
 				</fo:block>
 			</xsl:if>
