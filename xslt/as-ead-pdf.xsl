@@ -278,6 +278,23 @@
 			<fo:block xsl:use-attribute-sets="h4">
 				<xsl:value-of select="/ead:ead/ead:eadheader/ead:filedesc/ead:publicationstmt//ead:date"/>
 			</fo:block>
+			
+			<!-- if we get more requests for sponsor logos, come up with a more elegant, less in situ solution
+			 ...and get a field in ASpace to store the asset name
+			-->
+			<xsl:if test="ead:sponsor[matches(normalize-space(), 'getty foundation(.?)$', 'i')]">
+				<fo:block padding-top="14pt">
+					<fo:external-graphic src="url('logos/Getty_Logo_Small_Blk_RGB.png')"
+						width="25%" content-height="25%" scaling="uniform" />					
+				</fo:block>
+			</xsl:if>
+			<xsl:if test="ead:sponsor[matches(normalize-space(), 'smithsonian american women[''’]s history museum(.?)$', 'i')]">
+				<fo:block padding-top="14pt">
+					<fo:external-graphic src="url('logos/2x4_SAWHM_Lockup_Standard_Horizontal_RGB_Black.png')"
+						width="25%" content-height="25%" scaling="uniform" />					
+				</fo:block>
+			</xsl:if>
+			
 		</fo:block-container>
 	</xsl:template>
 	<xsl:template match="ead:publicationstmt" mode="coverPage">
