@@ -41,30 +41,30 @@ Email: dibnerlibrary@si.edu -->
 
     <xsl:variable name="archive-url">
         <xsl:choose>
-            <xsl:when test="$SI-unit-acronym = 'AAA'">http://www.aaa.si.edu/</xsl:when>
-            <xsl:when test="$SI-unit-acronym = 'AAG'">http://www.gardens.si.edu/</xsl:when>
-            <xsl:when test="$SI-unit-acronym = 'ACMA'">http://www.anacostia.si.edu/Collections/ArchiveCollection/</xsl:when>
-            <xsl:when test="$SI-unit-acronym = 'CFCH'">http://www.folklife.si.edu/archive/</xsl:when>
-            <xsl:when test="$SI-unit-acronym = 'EEPA'">http://africa.si.edu/collection/eliot-elisofon-photographic-archives/</xsl:when>
-            <xsl:when test="$SI-unit-acronym = 'FSA'">http://www.asia.si.edu/research/archives.asp</xsl:when>
-            <xsl:when test="$SI-unit-acronym = 'HSFA'">www.anthropology.si.edu/naa</xsl:when>
-            <xsl:when test="$SI-unit-acronym = 'NAA'">www.anthropology.si.edu/naa</xsl:when>
-            <xsl:when test="$SI-unit-acronym = 'NASM'">http://airandspace.si.edu/research/resources/archives/</xsl:when>
-            <xsl:when test="$SI-unit-acronym = 'NMAAHC'">http://nmaahc.si.edu/</xsl:when>
-            <xsl:when test="$SI-unit-acronym = 'NMAH'">http://americanhistory.si.edu/archives/</xsl:when>
-            <xsl:when test="$SI-unit-acronym = 'NMAI'">http://nmai.si.edu/explore/collections/archive/</xsl:when>
-            <xsl:when test="$SI-unit-acronym = 'NPG'">http://www.npg.si.edu/</xsl:when>
-            <xsl:when test="$SI-unit-acronym = 'SAPA'">http://www.americanart.si.edu/research/</xsl:when>
-            <xsl:when test="$SI-unit-acronym = 'SIA'">http://siarchives.si.edu</xsl:when>
-            <xsl:when test="$SI-unit-acronym = 'SIL-AA'">http://library.si.edu/libraries/african-art</xsl:when>
-            <xsl:when test="$SI-unit-acronym = 'SIL-AAPG'">http://library.si.edu/libraries/american-art-portrait-gallery</xsl:when>
-            <xsl:when test="$SI-unit-acronym = 'SIL-CH'">http://library.si.edu/libraries/cooper-hewitt-smithsonian-design-library</xsl:when>
-            <xsl:when test="$SI-unit-acronym = 'SIL-CL'">http://library.si.edu/libraries/cullman</xsl:when>
-            <xsl:when test="$SI-unit-acronym = 'SIL-DL'">http://library.si.edu/libraries/dibner-library-history-science-and-technology</xsl:when>
-            <xsl:when test="$SI-unit-acronym = 'SIL-FSMC'">http://library.si.edu/libraries/freer-sackler</xsl:when>
-            <xsl:when test="$SI-unit-acronym = 'SIL-NPM'">http://library.si.edu/libraries/national-postal-museum-library</xsl:when>
-            <xsl:when test="$SI-unit-acronym = 'SIL-RA'">http://library.si.edu/libraries/research-annex</xsl:when>
-            <xsl:when test="$SI-unit-acronym = 'SIL-RR'">http://library.si.edu/libraries/air-and-space</xsl:when>
+            <xsl:when test="$SI-unit-acronym = 'AAA'">https://www.aaa.si.edu</xsl:when>
+            <xsl:when test="$SI-unit-acronym = 'AAG'">https://gardens.si.edu/collections/archives/</xsl:when>
+            <xsl:when test="$SI-unit-acronym = 'ACMA'">https://anacostia.si.edu/collection/archives</xsl:when>
+            <xsl:when test="$SI-unit-acronym = 'CFCH'">https://folklife.si.edu/archives</xsl:when>
+            <xsl:when test="$SI-unit-acronym = 'EEPA'">https://africa.si.edu/research/eliot-elisofon-photographic-archives/</xsl:when>
+            <xsl:when test="$SI-unit-acronym = 'FSA'">https://asia.si.edu/research/archives/</xsl:when>
+            <xsl:when test="$SI-unit-acronym = 'HSFA'">https://naturalhistory.si.edu/research/anthropology/anthropology-and-film-archives</xsl:when>
+            <xsl:when test="$SI-unit-acronym = 'NAA'">https://naturalhistory.si.edu/research/anthropology/anthropology-and-film-archives</xsl:when>
+            <xsl:when test="$SI-unit-acronym = 'NASM'">https://airandspace.si.edu/archives</xsl:when>
+            <xsl:when test="$SI-unit-acronym = 'NMAAHC'">https://nmaahc.si.edu</xsl:when>
+            <xsl:when test="$SI-unit-acronym = 'NMAH'">https://americanhistory.si.edu/about/centers/archives</xsl:when>
+            <xsl:when test="$SI-unit-acronym = 'NMAI'">https://americanindian.si.edu/explore/collections/archive</xsl:when>
+            <xsl:when test="$SI-unit-acronym = 'NPG'">https://npg.si.edu/</xsl:when>
+            <xsl:when test="$SI-unit-acronym = 'SAPA'">https://americanart.si.edu/research</xsl:when>
+            <xsl:when test="$SI-unit-acronym = 'SIA'">https://siarchives.si.edu</xsl:when>
+            <xsl:when test="$SI-unit-acronym = 'SIL-AA'">https://library.si.edu/libraries/african-art</xsl:when>
+            <xsl:when test="$SI-unit-acronym = 'SIL-AAPG'">https://library.si.edu/libraries/american-art-and-portrait-gallery</xsl:when>
+            <xsl:when test="$SI-unit-acronym = 'SIL-CH'">https://library.si.edu/libraries/cooper-hewitt</xsl:when>
+            <xsl:when test="$SI-unit-acronym = 'SIL-CL'">https://library.si.edu/libraries/cullman</xsl:when>
+            <xsl:when test="$SI-unit-acronym = 'SIL-DL'">https://library.si.edu/libraries/dibner</xsl:when>
+            <xsl:when test="$SI-unit-acronym = 'SIL-FSMC'">https://library.si.edu/libraries/asian-art</xsl:when>
+            <xsl:when test="$SI-unit-acronym = 'SIL-NPM'">https://library.si.edu/libraries/postal-museum</xsl:when>
+            <xsl:when test="$SI-unit-acronym = 'SIL-RA'">https://library.si.edu/libraries/research-annex</xsl:when>
+            <xsl:when test="$SI-unit-acronym = 'SIL-RR'">https://library.si.edu/libraries/air-and-space</xsl:when>
             <xsl:otherwise/>
         </xsl:choose>
     </xsl:variable>

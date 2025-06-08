@@ -28,7 +28,7 @@
 
 	<xsl:param name="image-location"/>
 	
-	<xsl:variable name="logo-location" select="($image-location, 'logos')[1]"/>
+	<xsl:variable name="logo-location" select="($image-location[normalize-space()], 'logos')[1]"/>
 	
 	<!-- Document considered internal if any element other than unitid have audience='internal'
 		 Unitid may contain siris_arc or other alternate identifiers -->
