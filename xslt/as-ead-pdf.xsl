@@ -28,6 +28,8 @@
 
 	<xsl:param name="image-location"/>
 	
+	<xsl:variable name="logo-location" select="($image-location, 'logos')[1]"/>
+	
 	<!-- Document considered internal if any element other than unitid have audience='internal'
 		 Unitid may contain siris_arc or other alternate identifiers -->
 	<xsl:param name="audience">
@@ -284,13 +286,13 @@
 			-->
 			<xsl:if test="ead:sponsor[matches(normalize-space(), 'getty foundation(.?)$', 'i')]">
 				<fo:block padding-top="14pt">
-					<fo:external-graphic src="url('logos/Getty_Logo_Small_Blk_RGB.png')"
+					<fo:external-graphic src="url({$logo-location}/Getty_Logo_Small_Blk_RGB.png)"
 						width="25%" content-height="25%" scaling="uniform" />					
 				</fo:block>
 			</xsl:if>
 			<xsl:if test="ead:sponsor[matches(normalize-space(), 'smithsonian american women[''’]s history museum(.?)$', 'i')]">
 				<fo:block padding-top="14pt">
-					<fo:external-graphic src="url('logos/2x4_SAWHM_Lockup_Standard_Horizontal_RGB_Black.png')"
+					<fo:external-graphic src="url({$logo-location}/2x4_SAWHM_Lockup_Standard_Horizontal_RGB_Black.png)"
 						width="25%" content-height="25%" scaling="uniform" />					
 				</fo:block>
 			</xsl:if>
