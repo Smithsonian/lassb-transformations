@@ -7,9 +7,9 @@
 	<!--
         *******************************************************************
         *                                                                 *
-        * VERSION:          3.3.1. Tested for ASpace Version 3.3.1, arks  *
+        * VERSION:          4.1.0  Tested for ASpace Version 4.1.0        *
         *                                                                 *
-        * DATE:             2023-08-11                                    *
+        * DATE:             2025-09-23                                    *
         *                                                                 *
         * ABOUT:            This file has been created for use with       *
         *                   EAD xml files exported from the               *
@@ -20,8 +20,18 @@
 	
 	<xsl:output method="xml" indent="yes"/>
 	
-	<!-- Calls a stylesheet with local lookup for unit values -->
-	<xsl:include href="SI-archival-units.xsl"/>
+	<!-- Sets SI-unit-acronym.  Used for selecting appropriate pdf logo -->
+	<xsl:variable name="SI-unit-acronym">
+		<xsl:choose>
+			<xsl:when test="/ead:ead/ead:archdesc[1]/ead:did[1]/ead:unitid[@repositorycode = 'DSI-AI']">
+				<xsl:text>SIA</xsl:text>
+			</xsl:when>
+			<xsl:otherwise>
+				<xsl:value-of
+					select="substring-before(/ead:ead/ead:archdesc[1]/ead:did[1]/ead:unitid[1], '.')"/>
+			</xsl:otherwise>
+		</xsl:choose>
+	</xsl:variable>
 	
 	<!-- Calls a stylesheet with cleanup template (same xsl as used to clean ead for sova) -->
 	<xsl:include href="ASpaceCleanup.xsl"/>
@@ -51,7 +61,7 @@
 			<xsl:when test="$SI-unit-acronym = 'NMAH'">si_NMAHKEBC_cmyk_horizontal_b&amp;w.png</xsl:when>
 			<xsl:when test="$SI-unit-acronym = 'NMAI'">si_NMAI_cmyk_horizontal_b&amp;w.png</xsl:when>
 			<xsl:when test="$SI-unit-acronym = 'NPG'">si_NPG-f3xcbw0.png</xsl:when>
-			<xsl:when test="$SI-unit-acronym = 'SAPA'">si_AAM_cmyk_horizontal_b&amp;w.png</xsl:when>
+			<xsl:when test="$SI-unit-acronym = 'SAAM'">si_AAM_cmyk_horizontal_b&amp;w.png</xsl:when>
 			<xsl:when test="$SI-unit-acronym = 'SIA'">si_SIA_cmyk_horizontal_b&amp;w.png</xsl:when>
 			<xsl:when test="$SI-unit-acronym = 'SIL-AA'">si_Libraries_cmyk_horizontal_b&amp;w.png</xsl:when>
 			<xsl:when test="$SI-unit-acronym = 'SIL-AAPG'">si_Libraries_cmyk_horizontal_b&amp;w.png</xsl:when>
@@ -335,15 +345,9 @@
 	<xsl:template name="logo">
 		<!--LOGO: set content-width to keep new SI logos within margins, centered -->
 		<xsl:choose>
-			<xsl:when test="$image-location">
-				<fo:block>
-					<fo:external-graphic src="url({$image-location}/{$archive-logo})"
-						width="100%" content-height="100%" content-width="scale-to-fit" scaling="uniform" />					
-				</fo:block>
-			</xsl:when>
 			<xsl:when test="$archive-logo">
 				<fo:block>
-					<fo:external-graphic src="url({$archive-logo})"
+					<fo:external-graphic src="url({$logo-location}/{$archive-logo})"
 						width="100%" content-height="100%" content-width="scale-to-fit" scaling="uniform" />					
 				</fo:block>
 			</xsl:when>
