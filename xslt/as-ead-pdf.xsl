@@ -53,7 +53,7 @@
 			<xsl:when test="$SI-unit-acronym = 'ACMA'">si_ACM_cmyk_horizontal_b&amp;w.png</xsl:when>
 			<xsl:when test="$SI-unit-acronym = 'CFCH'">si_CFCH_cmyk_horizontal_b&amp;w.png</xsl:when>
 			<xsl:when test="$SI-unit-acronym = 'EEPA'">si_NMAA_cmyk_horizontal_b&amp;w.png</xsl:when>
-			<xsl:when test="$SI-unit-acronym = 'FSA'">si_FSA_540000f3xcbw0.png</xsl:when>
+			<xsl:when test="$SI-unit-acronym = 'FSA'">2022 NMAA SI logo_two lines_black.svg</xsl:when>
 			<xsl:when test="$SI-unit-acronym = 'HSFA'">si_NMNH_cmyk_horizontal_b&amp;w.png</xsl:when>
 			<xsl:when test="$SI-unit-acronym = 'NAA'">si_NMNH_cmyk_horizontal_b&amp;w.png</xsl:when>
 			<xsl:when test="$SI-unit-acronym = 'NASM'">si_NASM_cmyk_horizontal_b&amp;w.png</xsl:when>
@@ -732,7 +732,7 @@
 				</xsl:for-each-group>
 				
 				<xsl:for-each-group select="ead:physdesc | ead:physloc | ead:materialspec 
-					| ead:langmaterial[text() or *//text()] | ead:abstract" group-by="name()">
+					| ead:langmaterial | ead:abstract" group-by="name()">
 					<xsl:sort select="current-grouping-key()" order="descending"/>
 					<fo:table-row>	
 						<xsl:call-template name="collectionOverviewTable"/>
@@ -782,7 +782,7 @@
 			padding-bottom="5pt"  padding-top="5pt">
 			<xsl:for-each select="current-group()">
 				<fo:block margin-left="60pt" font-size="10pt">
-					<xsl:apply-templates mode="step2_pdf" select=".[not(self::ead:container)]"/>
+					<xsl:apply-templates mode="step2_pdf" select=".[not(self::ead:container or self::ead:langmaterial)]"/>
 					
 					<xsl:if test="self::ead:origination/*[@role]">
 						<xsl:value-of select="concat(' (',local:tagName(.), ')')"/>
@@ -801,6 +801,10 @@
 					
 					<xsl:if test="matches(name(),'container')">
 						<xsl:call-template name="container_details"/>
+					</xsl:if>
+
+					<xsl:if test="matches(name(),'langmaterial')">
+						<xsl:call-template name="langmaterial"/>
 					</xsl:if>
 					
 				</fo:block>
@@ -1950,6 +1954,26 @@
 			<fo:block/>
 		</xsl:if>
 		
+	</xsl:template>
+	
+	<xsl:template name="langmaterial">
+		<fo:block>
+			<xsl:choose>
+				<!-- When the langmaterial does not have any notes -->
+				<xsl:when test="child::*">
+					<xsl:for-each select="ead:language/text()">
+						<xsl:apply-templates select="normalize-space(.)"/>
+						<xsl:if test="position()!=last()">
+							<xsl:text>, </xsl:text>
+						</xsl:if>
+					</xsl:for-each>
+				</xsl:when>
+				<!-- When the langmaterial has notes -->
+				<xsl:otherwise>
+					<xsl:apply-templates />
+				</xsl:otherwise>
+			</xsl:choose>
+		</fo:block>
 	</xsl:template>
 		
 	<xsl:template name="digital_content">		
