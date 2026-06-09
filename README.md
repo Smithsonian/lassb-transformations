@@ -1,3 +1,7 @@
+
+> [!IMPORTANT]
+> This repository has been deprecated in favor of https://github.com/Smithsonian/caas_aspace_stylesheets 
+
 # lassb-transformations
 Miscellaneous transformation processes.
 
